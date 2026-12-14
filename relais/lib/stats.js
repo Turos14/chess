@@ -7,7 +7,7 @@
 var BROWSERS = ['chrome', 'edge', 'firefox', 'safari', 'opera', 'samsung', 'other'];
 var SYSTEMS = ['windows', 'mac', 'linux', 'android', 'ios', 'other'];
 var MODES = ['local', 'ai', 'online', 'spectator', 'multi_local', 'multi_online'];
-var GAMES = ['duo', 'multi'];
+var GAMES = ['duo', 'multi', 'race'];
 
 // Événements autorisés et, pour chacun, les seules propriétés lues (avec leurs valeurs permises).
 var EVENTS = {
