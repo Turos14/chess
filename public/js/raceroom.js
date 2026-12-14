@@ -10,9 +10,9 @@
  * car les horloges des appareils diffèrent. La phase est déduite de l'heure de l'hôte : n'importe quel participant
  * envoie `tick` quand son minuteur arrive à zéro, pour que l'hôte diffuse le classement final. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.RaceRoom = factory();
-})(this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./livedata.js'));
+  else root.RaceRoom = factory(root.LiveData);
+})(this, function (LiveData) {
   'use strict';
 
   var DIFFICULTIES = ['facile', 'moyen', 'difficile'];
@@ -104,6 +104,7 @@
     this.round = 0;
     this.startAt = null; this.endAt = null;
     this.lastPhase = 'lobby';
+    this.gid = r && r.gid ? r.gid : LiveData.newGid();   // identifiant aléatoire pour le direct (stable lors d'une bascule d'hôte)
     if (r) this._restore(r);
     else {
       this.settings = cleanSettings(opts.settings);
@@ -128,7 +129,7 @@
     var self = this;
     (s.players || []).forEach(function (p, i) {
       self.players.push({ name: clean(p.name, 'Joueur'), cid: null, score: p.score || 0, idx: p.idx || 0, errors: p.errors || 0,
-        lastAt: p.lastAt || 0, owner: s.owner === i });
+        lastAt: p.lastAt || 0, owner: s.owner === i, share: !!s.shares && s.shares[i] === true });
     });
     this.epoch = (s.epoch || 0) + 1;
     this.v = (s.v || 1) + 1;
@@ -177,9 +178,12 @@
 
   RaceRoom.prototype.stateFor = function (cid) {
     var self = this, k, spectators = 0, now = this.now(), phase = this.phase();
+    var shares = this.players.map(function (p) { return p.share === true; });
     for (k in this.spectators) if (this.conns[k]) spectators++;
     return {
       code: this.code, v: this.v, epoch: this.epoch, round: this.round, phase: phase,
+      // direct (admin) : `live` = tous les joueurs ont accepté le partage (envoyé sans aucun nom, par l'hôte seul)
+      gid: this.gid, live: shares.length > 0 && shares.indexOf(false) < 0, shares: shares,
       startIn: this.startAt != null ? Math.max(0, this.startAt - now) : 0,
       left: this.startAt != null && phase !== 'over' ? Math.max(0, this.endAt - now) : 0,
       cats: this.settings.cats.slice(), diffs: this.settings.diffs.slice(), duration: this.settings.duration,
@@ -208,7 +212,7 @@
     return false;
   };
 
-  // msg : {name, role:'player'|'spectator'}
+  // msg : {name, role:'player'|'spectator', share: accepte le partage en direct}
   RaceRoom.prototype.hello = function (cid, msg) {
     var role = msg.role === 'spectator' ? 'spectator' : 'player';
     var name = clean(msg.name, role === 'player' ? 'Joueur' : 'Spectateur');
@@ -226,8 +230,12 @@
         }
         var base = name, n = 2;
         while (this._nameTaken(name, -1)) name = base.slice(0, 17) + ' ' + (n++);
-        this.players.push({ name: name, cid: cid, score: 0, idx: 0, errors: 0, lastAt: 0, owner: this._owner() === null });
-      } else this.players[seat].cid = cid;
+        this.players.push({ name: name, cid: cid, score: 0, idx: 0, errors: 0, lastAt: 0, owner: this._owner() === null, share: msg.share === true });
+      } else {
+        this.players[seat].cid = cid;
+        // Consentement au direct : conservé si une reconnexion ne le renvoie pas
+        if (typeof msg.share === 'boolean') this.players[seat].share = msg.share;
+      }
       delete this.spectators[cid];
     } else {
       if (seat !== null) this._removeIfLobby(seat);

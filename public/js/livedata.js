@@ -9,9 +9,14 @@
 })(this, function () {
   'use strict';
 
-  var MODES = ['local', 'ai', 'online', 'multi_local', 'multi_online'];
-  var VARIANTS = ['classic', '960', 'yalta', 'cross4'];
+  var MODES = ['local', 'ai', 'online', 'multi_local', 'multi_online', 'race'];
+  var VARIANTS = ['classic', '960', 'yalta', 'cross4', 'race'];
   var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'quit'];
+  // Course de problèmes (raceroom.js)
+  var RACE_PHASES = ['lobby', 'countdown', 'run', 'over'];
+  var RACE_DURATIONS = [60, 120, 180, 300];
+  var RACE_DIFFS = ['facile', 'moyen', 'difficile'];
+  var RACE_MAX_PLAYERS = 12, RACE_MAX_CATS = 20, RACE_CAT_LEN = 40, RACE_MAX_N = 3000, RACE_MAX_LEFT = 400000;
   var MAX_MOVES = 700;
   var GID_RE = /^[a-z0-9]{10,20}$/;
   var FEN_RE = /^[A-Za-z0-9\/ \-]{10,100}$/;
@@ -102,6 +107,38 @@
     return b;
   }
 
+  // Course de problèmes : opts = {gid, state} où state est l'état diffusé par RaceRoom. Les joueurs ne sont envoyés que
+  // comme des scores anonymes, dans l'ordre du classement : [points, ratés, problèmes faits, connecté 0|1]. Les
+  // catégories viennent de la liste publique des problèmes (pas de saisie des joueurs).
+  function buildRace(opts) {
+    var s = opts && opts.state;
+    if (!s || !GID_RE.test(String(opts.gid))) return null;
+    if (!has(RACE_PHASES, s.phase) || !has(RACE_DURATIONS, s.duration)) return null;
+    var cats = [], diffs = [], sc = [], i;
+    (s.cats || []).forEach(function (c) {
+      c = String(c).replace(/[\u0000-\u001f<>]/g, '').slice(0, RACE_CAT_LEN);
+      if (c && cats.length < RACE_MAX_CATS) cats.push(c);
+    });
+    (s.diffs || []).forEach(function (d) { if (has(RACE_DIFFS, d) && diffs.indexOf(d) < 0) diffs.push(d); });
+    var rk = s.ranking || [], ps = s.players || [];
+    for (i = 0; i < rk.length && sc.length < RACE_MAX_PLAYERS; i++) {
+      var p = ps[rk[i]];
+      if (!p) continue;
+      sc.push([clampInt(p.score, RACE_MAX_N), clampInt(p.errors, RACE_MAX_N), clampInt(p.idx, RACE_MAX_N), p.connected ? 1 : 0]);
+    }
+    var n = s.order ? s.order.length : 0;
+    var b = { v: 1, gid: opts.gid, m: 'race', 'var': 'race', rc: {
+      ph: s.phase, rd: clampInt(s.round, 9999), dur: s.duration, n: clampInt(n, RACE_MAX_N),
+      left: clampInt(s.phase === 'countdown' ? s.startIn : s.phase === 'run' ? s.left : 0, RACE_MAX_LEFT),
+      cats: cats, diffs: diffs, sc: sc } };
+    if (s.phase === 'over') b.end = { r: 'race' };
+    return b;
+  }
+  function clampInt(n, max) {
+    n = Math.round(Number(n));
+    return n > 0 ? Math.min(n, max) : 0;
+  }
+
   // Corps « retirer la partie du direct »
   function buildStop(gid) {
     if (!GID_RE.test(String(gid))) return null;
@@ -109,7 +146,9 @@
   }
 
   return {
-    newGid: newGid, buildTwo: buildTwo, buildMulti: buildMulti, buildStop: buildStop, endTwo: endTwo, endMulti: endMulti,
-    MODES: MODES, VARIANTS: VARIANTS, REASONS: REASONS, MAX_MOVES: MAX_MOVES, GID_RE: GID_RE
+    newGid: newGid, buildTwo: buildTwo, buildMulti: buildMulti, buildRace: buildRace, buildStop: buildStop, endTwo: endTwo, endMulti: endMulti,
+    MODES: MODES, VARIANTS: VARIANTS, REASONS: REASONS, MAX_MOVES: MAX_MOVES, GID_RE: GID_RE,
+    RACE_PHASES: RACE_PHASES, RACE_DURATIONS: RACE_DURATIONS, RACE_DIFFS: RACE_DIFFS, RACE_MAX_PLAYERS: RACE_MAX_PLAYERS,
+    RACE_MAX_CATS: RACE_MAX_CATS, RACE_CAT_LEN: RACE_CAT_LEN, RACE_MAX_N: RACE_MAX_N, RACE_MAX_LEFT: RACE_MAX_LEFT
   };
 });

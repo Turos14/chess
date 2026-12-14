@@ -56,4 +56,29 @@ assert.strictEqual(r3.game.sf, f960);
 // Retrait du direct
 assert.ok(server.parse(client.buildStop(client.newGid())).stop);
 
+// Course de problèmes : corps construit depuis une vraie salle, accepté et conservé tel quel
+(function () {
+  var RaceRoom = require('../public/js/raceroom.js');
+  var t = 1000, last = null;
+  var room = new RaceRoom({ code: 'AAAAA', now: function () { return t; }, send: function (c, m) { if (m.t === 'state' && c === 'A') last = m.state; },
+    settings: { cats: ['Mat en 2', 'Apprentissage de mat'], diffs: ['difficile'], duration: 300 }, pool: ['a', 'b'] });
+  for (var i = 0; i < RaceRoom.MAX_PLAYERS; i++) room.hello(i ? 'P' + i : 'A', { name: 'J' + i, role: 'player', share: true });
+  ['lobby', 'countdown', 'run', 'over'].forEach(function (ph) {
+    if (ph === 'countdown') room.handle('A', { t: 'start' });
+    if (ph === 'run') { t += RaceRoom.COUNTDOWN + 10; room.handle('A', { t: 'answer', r: 1, i: 0, ok: true }); }
+    if (ph === 'over') { t += 400000; room.handle('A', { t: 'tick' }); }
+    assert.strictEqual(last.phase, ph);
+    var body = client.buildRace({ gid: last.gid, state: last });
+    var rr = accepted(body, 'course ' + ph);
+    assert.deepStrictEqual(rr.game.rc, body.rc, ph);
+    assert.strictEqual(!!rr.game.end, ph === 'over');
+  });
+  assert.deepStrictEqual(client.RACE_DURATIONS, server.RACE_DURATIONS);
+  assert.deepStrictEqual(client.RACE_DIFFS, server.RACE_DIFFS);
+  assert.deepStrictEqual(client.RACE_PHASES, server.RACE_PHASES);
+  assert.deepStrictEqual(RaceRoom.DURATIONS, server.RACE_DURATIONS);
+  ['RACE_MAX_PLAYERS', 'RACE_MAX_CATS', 'RACE_CAT_LEN', 'RACE_MAX_N', 'RACE_MAX_LEFT'].forEach(function (k) { assert.strictEqual(client[k], server[k], k); });
+  assert.ok(RaceRoom.MAX_PLAYERS <= server.RACE_MAX_PLAYERS);
+})();
+
 console.log('livecross OK');

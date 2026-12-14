@@ -239,4 +239,54 @@ function mkMulti(opts) {
   assert.strictEqual(o.st('A').live, false);
 })();
 
+// --- Course de problèmes : scores anonymes, jamais de nom ni de code de salle
+(function () {
+  var RaceRoom = require('../public/js/raceroom.js');
+  var t = 5000000, inbox = {};
+  function st(c) { var l = inbox[c].filter(function (m) { return m.t === 'state'; }); return l[l.length - 1].state; }
+  var room = new RaceRoom({ code: 'QWERT', now: function () { return t; }, send: function (c, m) { (inbox[c] = inbox[c] || []).push(m); },
+    settings: { cats: ['Mat en 1'], diffs: ['facile', 'moyen'], duration: 120 }, pool: ['p1', 'p2', 'p3'] });
+  room.hello('A', { name: 'Zoéline', role: 'player', share: true });
+  room.hello('B', { name: 'Barnabé', role: 'player', share: true });
+  room.hello('S', { name: 'Spectatrice', role: 'spectator' });
+  var s = st('A');
+  assert(L.GID_RE.test(s.gid));
+  assert.strictEqual(s.live, true, 'tous les joueurs ont accepté');
+  var lobby = L.buildRace({ gid: s.gid, state: s });
+  assert.strictEqual(lobby.rc.ph, 'lobby');
+  assert.strictEqual(lobby.end, undefined);
+  room.handle('A', { t: 'start' });
+  t += 4000;
+  room.handle('B', { t: 'answer', r: 1, i: 0, ok: true });
+  room.handle('A', { t: 'answer', r: 1, i: 0, ok: false });
+  s = st('S');
+  var b = L.buildRace({ gid: s.gid, state: s });
+  assert.deepStrictEqual(Object.keys(b).sort(), ['gid', 'm', 'rc', 'v', 'var']);
+  assert.deepStrictEqual(Object.keys(b.rc).sort(), ['cats', 'diffs', 'dur', 'left', 'n', 'ph', 'rd', 'sc']);
+  assert.strictEqual(b.m, 'race');
+  assert.strictEqual(b.rc.ph, 'run');
+  assert.strictEqual(b.rc.dur, 120);
+  assert.strictEqual(b.rc.n, 3);
+  assert.strictEqual(b.rc.left, 120000 - 1000);
+  assert.deepStrictEqual(b.rc.cats, ['mat en 1']);
+  assert.deepStrictEqual(b.rc.diffs, ['facile', 'moyen']);
+  assert.deepStrictEqual(b.rc.sc, [[1, 0, 1, 1], [0, 1, 1, 1]], 'classement : Barnabé devant, sans son nom');
+  var json = JSON.stringify(b);
+  assert(!/Zo|Barn|Spect|QWERT|p1|"A"|"B"/.test(json), 'aucun nom, code de salle ni problème : ' + json);
+  t += 200000;
+  room.handle('A', { t: 'tick' });
+  var e = L.buildRace({ gid: s.gid, state: st('A') });
+  assert.deepStrictEqual(e.end, { r: 'race' });
+  assert.strictEqual(e.rc.left, 0);
+  // Un joueur qui refuse : pas de direct
+  room.hello('C', { name: 'C', role: 'player', share: false });
+  assert.strictEqual(st('A').live, false);
+  // Bascule d'hôte : même gid, consentements conservés
+  var saved = JSON.parse(JSON.stringify(st('B')));
+  var r2 = new RaceRoom({ code: 'QWERT', send: function () {}, restore: { state: saved } });
+  assert.strictEqual(r2.gid, saved.gid);
+  assert.deepStrictEqual(r2.players.map(function (p) { return p.share; }), [true, true, false]);
+  assert.strictEqual(L.buildRace({ gid: 'court', state: saved }), null);
+})();
+
 console.log('live.test.js : OK');

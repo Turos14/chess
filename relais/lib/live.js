@@ -4,11 +4,17 @@
  * Les listes exportées (MODES, VARS, REASONS…) servent à un test croisé avec l'appli (public/js/livedata.js). */
 'use strict';
 
-var MODES = ['local', 'ai', 'online', 'multi_local', 'multi_online'];
-var VARS = ['classic', '960', 'yalta', 'cross4'];
+var MODES = ['local', 'ai', 'online', 'multi_local', 'multi_online', 'race'];
+var VARS = ['classic', '960', 'yalta', 'cross4', 'race'];
 var TWO_MODES = ['local', 'ai', 'online'];            // parties à deux (chess.js) : variantes classic / 960
 var MULTI_MODES = ['multi_local', 'multi_online'];    // parties à plusieurs : variantes yalta / cross4
 var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'quit'];
+// Course de problèmes : aucun coup, seulement la phase, les réglages et des scores anonymes (voir parseRace)
+var RACE_PHASES = ['lobby', 'countdown', 'run', 'over'];
+var RACE_DURATIONS = [60, 120, 180, 300];
+var RACE_DIFFS = ['facile', 'moyen', 'difficile'];
+var RACE_MAX_PLAYERS = 12, RACE_MAX_CATS = 20, RACE_CAT_LEN = 40, RACE_MAX_N = 3000, RACE_MAX_LEFT = 400000;
+var RACE_CAT_RE = /^[^\u0000-\u001f<>]{1,40}$/;
 var WINNERS = ['w', 'b', 'd'];
 var MAX_MOVES = 700;
 var MAX_TC_BASE = 36000000, MAX_TC_INC = 300000;
@@ -30,10 +36,11 @@ function parse(data) {
   if (data.stop === true) return { gid: gid, stop: true };
 
   if (typeof data.m !== 'string' || MODES.indexOf(data.m) < 0) return { error: 'Mode invalide.' };
+  if (data.m === 'race') return parseRace(data, gid);
   var multi = MULTI_MODES.indexOf(data.m) >= 0;
   var vr = data['var'];
   if (typeof vr !== 'string' || VARS.indexOf(vr) < 0) return { error: 'Variante invalide.' };
-  if (multi ? (vr !== 'yalta' && vr !== 'cross4') : (vr !== 'classic' && vr !== '960')) return { error: 'Variante incompatible avec le mode.' };
+  if (vr === 'race' || (multi ? (vr !== 'yalta' && vr !== 'cross4') : (vr !== 'classic' && vr !== '960'))) return { error: 'Variante incompatible avec le mode.' };
 
   if (!Array.isArray(data.mv) || data.mv.length > MAX_MOVES) return { error: 'Liste de coups invalide.' };
   var mv = [], i, s;
@@ -80,6 +87,37 @@ function parse(data) {
   return { gid: gid, game: game };
 }
 
+// Course de problèmes : { v, gid, m:'race', var:'race', rc:{ ph, rd, dur, n, left, cats, diffs, sc:[[points, ratés, faits, connecté]] }, end?:{r:'race'} }
+function parseRace(data, gid) {
+  if (data['var'] !== 'race') return { error: 'Variante incompatible avec le mode.' };
+  var rc = data.rc;
+  if (!rc || typeof rc !== 'object' || Array.isArray(rc)) return { error: 'Course invalide.' };
+  if (RACE_PHASES.indexOf(rc.ph) < 0 || RACE_DURATIONS.indexOf(rc.dur) < 0) return { error: 'Course invalide.' };
+  if (!isInt(rc.rd, 0, 9999) || !isInt(rc.n, 0, RACE_MAX_N) || !isInt(rc.left, 0, RACE_MAX_LEFT)) return { error: 'Course invalide.' };
+  if (!Array.isArray(rc.cats) || rc.cats.length > RACE_MAX_CATS || !Array.isArray(rc.diffs) || rc.diffs.length > RACE_DIFFS.length) return { error: 'Filtres invalides.' };
+  var cats = [], diffs = [], sc = [], i;
+  for (i = 0; i < rc.cats.length; i++) {
+    if (typeof rc.cats[i] !== 'string' || !RACE_CAT_RE.test(rc.cats[i])) return { error: 'Filtres invalides.' };
+    cats.push(rc.cats[i]);
+  }
+  for (i = 0; i < rc.diffs.length; i++) {
+    if (RACE_DIFFS.indexOf(rc.diffs[i]) < 0 || diffs.indexOf(rc.diffs[i]) >= 0) return { error: 'Filtres invalides.' };
+    diffs.push(rc.diffs[i]);
+  }
+  if (!Array.isArray(rc.sc) || rc.sc.length > RACE_MAX_PLAYERS) return { error: 'Scores invalides.' };
+  for (i = 0; i < rc.sc.length; i++) {
+    var p = rc.sc[i];
+    if (!Array.isArray(p) || p.length !== 4 || !isInt(p[0], 0, RACE_MAX_N) || !isInt(p[1], 0, RACE_MAX_N) || !isInt(p[2], 0, RACE_MAX_N) || !isInt(p[3], 0, 1)) return { error: 'Scores invalides.' };
+    sc.push([p[0], p[1], p[2], p[3]]);
+  }
+  var game = { m: 'race', 'var': 'race', rc: { ph: rc.ph, rd: rc.rd, dur: rc.dur, n: rc.n, left: rc.left, cats: cats, diffs: diffs, sc: sc } };
+  if (data.end !== undefined) {
+    if (!data.end || typeof data.end !== 'object' || data.end.r !== 'race' || rc.ph !== 'over') return { error: 'Fin de course invalide.' };
+    game.end = { r: 'race' };
+  }
+  return { gid: gid, game: game };
+}
+
 var TTL_PLAYING_S = 900, TTL_ENDED_S = 3600, START_TTL_S = 86400;
 var PLAYING_MS = TTL_PLAYING_S * 1000, ENDED_MS = TTL_ENDED_S * 1000;
 
@@ -101,6 +139,8 @@ module.exports = {
   parse: parse, commands: commands,
   MODES: MODES, VARS: VARS, TWO_MODES: TWO_MODES, MULTI_MODES: MULTI_MODES, REASONS: REASONS, WINNERS: WINNERS,
   MAX_MOVES: MAX_MOVES, MAX_TC_BASE: MAX_TC_BASE, MAX_TC_INC: MAX_TC_INC,
+  RACE_PHASES: RACE_PHASES, RACE_DURATIONS: RACE_DURATIONS, RACE_DIFFS: RACE_DIFFS, RACE_MAX_PLAYERS: RACE_MAX_PLAYERS,
+  RACE_MAX_CATS: RACE_MAX_CATS, RACE_CAT_LEN: RACE_CAT_LEN, RACE_MAX_N: RACE_MAX_N, RACE_MAX_LEFT: RACE_MAX_LEFT,
   GID_RE: GID_RE, FEN_RE: FEN_RE, UCI_RE: UCI_RE, MULTI_MV_RE: MULTI_MV_RE, MULTI_RESIGN_RE: MULTI_RESIGN_RE,
   PLAYING_MS: PLAYING_MS, ENDED_MS: ENDED_MS
 };

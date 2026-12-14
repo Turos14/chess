@@ -64,6 +64,27 @@ assert.deepStrictEqual(live.parse(multi({ end: { r: 'multi', w: [] } })).game.en
 assert.deepStrictEqual(live.parse(multi({ end: { r: 'multi', w: [0, 2, 3, 1] } })).game.end, { r: 'multi', w: [0, 2, 3, 1] });
 assert.deepStrictEqual(live.parse(multi({ end: { r: 'quit' } })).game.end, { r: 'quit' });
 [[4], [-1], [1.5], [0, 1, 2, 3, 0], [1, 1], ['1'], 'w', 1].forEach(function (w) { assert(live.parse(multi({ end: { r: 'multi', w: w } })).error, JSON.stringify(w)); });
+// Course de problèmes : scores anonymes seulement.
+function race(extra, rcExtra) {
+  var o = { v: 1, gid: GID, m: 'race', 'var': 'race', rc: { ph: 'run', rd: 1, dur: 180, n: 20, left: 90000, cats: ['mat en 1'], diffs: ['facile'], sc: [[3, 1, 4, 1], [0, 0, 1, 0]] } };
+  Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; });
+  Object.keys(rcExtra || {}).forEach(function (k) { o.rc[k] = rcExtra[k]; });
+  return o;
+}
+p = live.parse(race({ name: 'Zoé', mv: ['e2e4'] }, { names: ['Zoé'], code: 'ABCDE' }));
+assert(!p.error, p.error);
+assert.deepStrictEqual(Object.keys(p.game).sort(), ['m', 'rc', 'var']);
+assert.deepStrictEqual(Object.keys(p.game.rc).sort(), ['cats', 'diffs', 'dur', 'left', 'n', 'ph', 'rd', 'sc']);
+assert(!/Zoé|ABCDE/.test(JSON.stringify(p)));
+assert.deepStrictEqual(live.parse(race({ end: { r: 'race' } }, { ph: 'over', left: 0 })).game.end, { r: 'race' });
+[race({ 'var': 'classic' }), race({ m: 'local', 'var': 'race' }), race({ m: 'multi_local', 'var': 'race' }), race({ rc: null }), race({ rc: [] }),
+  race({ end: { r: 'race' } }), race({ end: { r: 'quit' } }, { ph: 'over' }),
+  race({}, { ph: 'pause' }), race({}, { dur: 90 }), race({}, { rd: -1 }), race({}, { n: 1.5 }), race({}, { left: 400001 }),
+  race({}, { cats: 'mat' }), race({}, { cats: ['<b>'] }), race({}, { cats: ['x'.repeat(41)] }), race({}, { cats: [''] }), race({}, { cats: [5] }),
+  race({}, { diffs: ['facile', 'facile'] }), race({}, { diffs: ['extrême'] }),
+  race({}, { sc: [[1, 2, 3]] }), race({}, { sc: [[1, 2, 3, 2]] }), race({}, { sc: [['Zoé', 0, 0, 1]] }), race({}, { sc: 'x' }),
+  race({}, { sc: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]] })
+].forEach(function (b) { assert(live.parse(b).error, JSON.stringify(b)); });
 // stop : seuls v, gid, stop requis ; le reste est ignoré (même invalide).
 assert.deepStrictEqual(live.parse({ v: 1, gid: GID, stop: true }), { gid: GID, stop: true });
 assert.deepStrictEqual(live.parse({ v: 1, gid: GID, stop: true, m: 'nimporte', mv: 5 }), { gid: GID, stop: true });

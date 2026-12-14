@@ -228,6 +228,7 @@ function create(deps) {
       o.mv = Array.isArray(g.mv) ? g.mv : [];
       if (g.tc !== undefined) o.tc = g.tc;
       if (g.end !== undefined) o.end = g.end;
+      if (g.rc !== undefined) o.rc = g.rc;
       var started = Number(vals[1][i]);
       o.startedAt = started > 0 && started <= g.at ? started : g.at;
       o.updatedAt = g.at;
