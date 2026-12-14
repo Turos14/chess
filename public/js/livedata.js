@@ -108,7 +108,7 @@
   }
 
   // Course de problèmes : opts = {gid, state} où state est l'état diffusé par RaceRoom. Les joueurs ne sont envoyés que
-  // comme des scores anonymes, dans l'ordre du classement : [points, ratés, problèmes faits, connecté 0|1]. Les
+  // comme des scores anonymes, dans l'ordre du classement : [points, ratés, problèmes faits, connecté 0|1, n° d'arrivée]. Les
   // catégories viennent de la liste publique des problèmes (pas de saisie des joueurs).
   function buildRace(opts) {
     var s = opts && opts.state;
@@ -124,7 +124,7 @@
     for (i = 0; i < rk.length && sc.length < RACE_MAX_PLAYERS; i++) {
       var p = ps[rk[i]];
       if (!p) continue;
-      sc.push([clampInt(p.score, RACE_MAX_N), clampInt(p.errors, RACE_MAX_N), clampInt(p.idx, RACE_MAX_N), p.connected ? 1 : 0]);
+      sc.push([clampInt(p.score, RACE_MAX_N), clampInt(p.errors, RACE_MAX_N), clampInt(p.idx, RACE_MAX_N), p.connected ? 1 : 0, clampInt(rk[i], RACE_MAX_PLAYERS - 1)]);
     }
     var n = s.order ? s.order.length : 0;
     var b = { v: 1, gid: opts.gid, m: 'race', 'var': 'race', rc: {

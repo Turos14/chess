@@ -788,8 +788,10 @@
   // ---------- en direct ----------
   // Parties partagées par les joueurs consentants (sans noms). Rafraîchi toutes les 5 s tant que l'onglet est visible.
   var LIVE_EVERY = 5000;
-  var LIVE_MODES = { local: 'Local', ai: 'Contre l’IA', online: 'En ligne', multi_local: 'À plusieurs (local)', multi_online: 'À plusieurs en ligne' };
-  var LIVE_GROUPS = [['all', 'Tous les modes'], ['local', 'Local'], ['ai', 'IA'], ['online', 'En ligne'], ['multi', 'À plusieurs']];
+  var LIVE_MODES = { local: 'Local', ai: 'Contre l’IA', online: 'En ligne', multi_local: 'À plusieurs (local)', multi_online: 'À plusieurs en ligne', race: 'Course' };
+  var LIVE_GROUPS = [['all', 'Tous les modes'], ['local', 'Local'], ['ai', 'IA'], ['online', 'En ligne'], ['multi', 'À plusieurs'], ['race', 'Courses']];
+  var RACE_DIFF = { facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile' };
+  var MEDALS = ['🥇', '🥈', '🥉'];
   var LIVE_STATES = [['all', 'Toutes'], ['running', 'En cours'], ['done', 'Terminées']];
   var END_R = { checkmate: 'Échec et mat', stalemate: 'Pat', insufficient: 'Matériel insuffisant', repetition: 'Triple répétition', fifty: 'Règle des 50 coups',
     resign: 'Abandon', timeout: 'Temps écoulé', agreement: 'Accord mutuel', multi: 'Fin de partie à plusieurs', quit: 'Partie quittée' };
@@ -932,7 +934,75 @@
     });
   }
 
+  // --- courses de problèmes (aucun coup : phase, réglages et scores anonymes, dans l'ordre du classement) ---
+  function fmtClock(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+  }
+  // Phase et temps restant à l'instant présent : un envoi « compte à rebours » n'est pas suivi d'un autre au départ
+  // de la course, on la fait donc avancer ici à partir du temps écoulé depuis cet envoi.
+  function racePhase(g) {
+    var rc = g.rc, el2 = Math.max(0, liveNow() - g.updatedAt);
+    if (rc.ph === 'countdown') {
+      if (el2 < rc.left) return { ph: 'countdown', left: rc.left - el2 };
+      var run = rc.dur * 1000 - (el2 - rc.left);
+      return run > 0 ? { ph: 'run', left: run } : { ph: 'over?', left: 0 };
+    }
+    if (rc.ph === 'run') return rc.left - el2 > 0 ? { ph: 'run', left: rc.left - el2 } : { ph: 'over?', left: 0 };
+    return { ph: rc.ph, left: 0 };
+  }
+  function raceStatus(g) {
+    var p = racePhase(g), n = g.rc.sc.length, tag = (g.rc.rd > 1 ? 'Manche ' + g.rc.rd + ' · ' : '');
+    if (p.ph === 'lobby') return 'Salon : ' + plural(n, 'joueur attend', 'joueurs attendent') + ' le départ';
+    if (p.ph === 'countdown') return tag + 'Départ dans ' + Math.ceil(p.left / 1000) + ' s';
+    if (p.ph === 'run') return tag + 'En course · reste ' + fmtClock(p.left);
+    if (p.ph === 'over?') return tag + 'Temps écoulé (résultat final pas encore reçu)';
+    return tag + 'Résultat final';
+  }
+  function refreshRace(c) {
+    var g = c.data, now = liveNow(), rc = g.rc;
+    c.meta.textContent = 'Durée ' + fmtDur(rc.dur * 1000) + ' · ' + plural(rc.n, 'problème', 'problèmes') + ' · ' +
+      (rc.cats.length ? rc.cats.join(', ') : 'toutes catégories') + ' · ' +
+      (rc.diffs.length ? rc.diffs.map(function (d) { return RACE_DIFF[d] || d; }).join(', ') : 'toutes difficultés') +
+      ' · Dernière activité ' + fmtAgo(now - g.updatedAt);
+    c.status.textContent = raceStatus(g);
+  }
+  function makeRaceCard(g) {
+    var c = { gid: g.gid, race: true, data: g };
+    c.root = el('article', 'card live-card');
+    var head = el('div', 't-head');
+    c.kindEl = el('span', 'kind live-kind m-race', LIVE_MODES.race);
+    c.titleEl = el('span', 't-title', 'Course de problèmes');
+    c.stateEl = el('span', 'state');
+    head.appendChild(c.kindEl); head.appendChild(c.titleEl); head.appendChild(c.stateEl);
+    c.meta = el('div', 't-meta');
+    c.status = el('div', 'live-status');
+    c.table = el('div', 'race-table');
+    c.root.appendChild(head); c.root.appendChild(c.meta); c.root.appendChild(c.status); c.root.appendChild(c.table);
+    return c;
+  }
+  function updateRaceCard(c, g) {
+    c.data = g;
+    var rc = g.rc, over = !!g.end, lobby = rc.ph === 'lobby';
+    c.stateEl.textContent = over ? 'Terminée' : lobby ? 'Salon' : 'En cours';
+    c.stateEl.className = 'state ' + (over ? 'done' : 'run');
+    clear(c.table);
+    if (!rc.sc.length) c.table.appendChild(el('p', 'hint', 'Aucun joueur.'));
+    rc.sc.forEach(function (p, i) {
+      var row = el('div', 'race-line' + (p[3] ? '' : ' off'));
+      row.appendChild(el('span', 'race-rank', over && p[0] && i < 3 ? MEDALS[i] : (i + 1) + '.'));
+      row.appendChild(el('span', 'race-who', 'Joueur ' + ((p[4] || 0) + 1) + (p[3] ? '' : ' (déconnecté)')));
+      row.appendChild(el('span', 'race-pts', plural(p[0], 'pt', 'pts')));
+      row.appendChild(el('span', 'race-det', plural(p[1], 'raté', 'ratés') + ' · ' + p[2] + '/' + rc.n));
+      c.table.appendChild(row);
+    });
+    c.root.setAttribute('data-running', over ? '0' : '1');
+    c.root.setAttribute('data-group', 'race');
+    refreshRace(c);
+  }
+
   function refreshMeta(c) {
+    if (c.race) { refreshRace(c); return; }
     var g = c.data, now = liveNow(), ended = !!g.end;
     var dur = fmtDur((ended ? g.updatedAt : now) - g.startedAt);
     c.meta.textContent = 'Durée ' + dur + ' · Dernière activité ' + fmtAgo(now - g.updatedAt) + ' · ' + plural((g.mv || []).length, 'coup', 'coups') +
@@ -1012,7 +1082,7 @@
 
   function applyFilters() {
     var cs = Object.keys(live.cards).map(function (k) { return live.cards[k]; });
-    var cntS = { all: 0, running: 0, done: 0 }, cntM = { all: 0, local: 0, ai: 0, online: 0, multi: 0 }, shown = 0;
+    var cntS = { all: 0, running: 0, done: 0 }, cntM = { all: 0, local: 0, ai: 0, online: 0, multi: 0, race: 0 }, shown = 0;
     cs.forEach(function (c) {
       var run = !c.data.end, grp = groupOf(c.data.m);
       var okS = live.status === 'all' || (live.status === 'running') === run;
@@ -1037,11 +1107,14 @@
     games.forEach(function (g) {
       if (!g || !g.gid || !g.m) return;
       g.mv = Array.isArray(g.mv) ? g.mv : [];
+      var isRace = g.m === 'race';
+      if (isRace && (!g.rc || !Array.isArray(g.rc.sc) || !Array.isArray(g.rc.cats) || !Array.isArray(g.rc.diffs))) return;
       seen[g.gid] = true;
       if (!g.end) running++;
       var c = live.cards[g.gid];
-      if (!c) { c = live.cards[g.gid] = makeCard(g); }
-      updateCard(c, g);
+      if (c && !!c.race !== isRace) { box.removeChild(c.root); c = null; }
+      if (!c) { c = live.cards[g.gid] = isRace ? makeRaceCard(g) : makeCard(g); }
+      if (isRace) updateRaceCard(c, g); else updateCard(c, g);
     });
     Object.keys(live.cards).forEach(function (k) {
       if (!seen[k]) { box.removeChild(live.cards[k].root); delete live.cards[k]; }

@@ -430,6 +430,8 @@
       var m = me();
       resync();
       U.store.set('race-session', { code: session.code, cid: cid, name: sess.name, role: m ? 'player' : 'spectator', lastState: s });
+      // Direct (admin) : seul l'hôte envoie, sans aucun nom, et seulement si tous les joueurs ont accepté
+      Live.race(s.live && m && session.isHost() ? s.gid : null, s);
       if (!opened) {
         opened = true;
         busy(false);
@@ -495,7 +497,7 @@
 
     session = new Net.Session({
       code: sess.code, cid: cid, name: sess.name, role: sess.role, prefix: PREFIX,
-      mode: mode, lastState: sess.lastState || null,
+      mode: mode, lastState: sess.lastState || null, share: Live.enabled,
       makeRoom: function (p) { return new RaceRoom({ code: p.code, send: p.send, restore: p.restore, settings: sess.settings, pool: sess.pool }); },
       on: {
         state: apply,

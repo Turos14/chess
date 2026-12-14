@@ -146,6 +146,13 @@ main { max-width: 1100px; margin: 0 auto; padding: 4px 16px 40px; }
 .live-kind.m-ai { background: #3d2f55; color: #dcc6ff; }
 .live-kind.m-online { background: #1f4a33; color: #bff0d3; }
 .live-kind.m-multi { background: #4a3d17; color: #ffe29a; }
+.live-kind.m-race { background: #4a1f3a; color: #ffc2e4; }
+.race-table { display: grid; gap: 4px; }
+.race-line { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 2px 8px; align-items: baseline; background: var(--card2); border-radius: 8px; padding: 6px 10px; }
+.race-line.off { opacity: .55; }
+.race-rank { font-weight: 700; }
+.race-pts { font-weight: 700; font-variant-numeric: tabular-nums; }
+.race-det { grid-column: 2 / 4; color: var(--mute); font-size: 12.5px; }
 .state { margin-left: auto; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 10px; background: var(--card2); color: var(--mute); }
 .state.run { background: #1f4a33; color: #bff0d3; }
 .state.quit { background: #542626; color: #ffc3c3; }

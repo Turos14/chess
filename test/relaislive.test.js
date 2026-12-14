@@ -66,7 +66,7 @@ assert.deepStrictEqual(live.parse(multi({ end: { r: 'quit' } })).game.end, { r: 
 [[4], [-1], [1.5], [0, 1, 2, 3, 0], [1, 1], ['1'], 'w', 1].forEach(function (w) { assert(live.parse(multi({ end: { r: 'multi', w: w } })).error, JSON.stringify(w)); });
 // Course de problèmes : scores anonymes seulement.
 function race(extra, rcExtra) {
-  var o = { v: 1, gid: GID, m: 'race', 'var': 'race', rc: { ph: 'run', rd: 1, dur: 180, n: 20, left: 90000, cats: ['mat en 1'], diffs: ['facile'], sc: [[3, 1, 4, 1], [0, 0, 1, 0]] } };
+  var o = { v: 1, gid: GID, m: 'race', 'var': 'race', rc: { ph: 'run', rd: 1, dur: 180, n: 20, left: 90000, cats: ['mat en 1'], diffs: ['facile'], sc: [[3, 1, 4, 1, 1], [0, 0, 1, 0, 0]] } };
   Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; });
   Object.keys(rcExtra || {}).forEach(function (k) { o.rc[k] = rcExtra[k]; });
   return o;
@@ -82,8 +82,8 @@ assert.deepStrictEqual(live.parse(race({ end: { r: 'race' } }, { ph: 'over', lef
   race({}, { ph: 'pause' }), race({}, { dur: 90 }), race({}, { rd: -1 }), race({}, { n: 1.5 }), race({}, { left: 400001 }),
   race({}, { cats: 'mat' }), race({}, { cats: ['<b>'] }), race({}, { cats: ['x'.repeat(41)] }), race({}, { cats: [''] }), race({}, { cats: [5] }),
   race({}, { diffs: ['facile', 'facile'] }), race({}, { diffs: ['extrême'] }),
-  race({}, { sc: [[1, 2, 3]] }), race({}, { sc: [[1, 2, 3, 2]] }), race({}, { sc: [['Zoé', 0, 0, 1]] }), race({}, { sc: 'x' }),
-  race({}, { sc: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]] })
+  race({}, { sc: [[1, 2, 3, 1]] }), race({}, { sc: [[1, 2, 3, 2, 0]] }), race({}, { sc: [['Zoé', 0, 0, 1, 0]] }), race({}, { sc: [[1, 2, 3, 1, 12]] }), race({}, { sc: 'x' }),
+  race({}, { sc: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0].map(function (k) { return [0, 0, 0, 0, k]; }) })
 ].forEach(function (b) { assert(live.parse(b).error, JSON.stringify(b)); });
 // stop : seuls v, gid, stop requis ; le reste est ignoré (même invalide).
 assert.deepStrictEqual(live.parse({ v: 1, gid: GID, stop: true }), { gid: GID, stop: true });

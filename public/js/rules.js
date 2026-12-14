@@ -122,11 +122,12 @@
       ['p', 'Décoche « Envoyer des statistiques anonymes » sous la liste de l’écran « Règles ». L’appli ne contacte alors plus le serveur de statistiques.']
     ] },
     { id: 'live', title: 'Parties en direct', blocks: [
-      ['p', 'Si tu l’acceptes, l’administrateur de l’appli peut voir en direct tes parties en cours (locales, contre l’IA et en ligne) pour repérer les bugs et modérer. Le choix t’est demandé au premier lancement et reste modifiable à tout moment : décoche « Partager mes parties en direct » sous la liste de l’écran « Règles ». Sans réponse ou en cas de refus, rien n’est envoyé.'],
+      ['p', 'Si tu l’acceptes, l’administrateur de l’appli peut voir en direct tes parties en cours (locales, contre l’IA et en ligne) et tes courses de problèmes pour repérer les bugs et modérer. Le choix t’est demandé au premier lancement et reste modifiable à tout moment : décoche « Partager mes parties en direct » sous la liste de l’écran « Règles ». Sans réponse ou en cas de refus, rien n’est envoyé.'],
       ['h', 'Ce qui est envoyé'],
       ['ul', [
         'Les coups de la partie, le mode (local, IA, en ligne, à plusieurs), la variante, la pendule choisie et le résultat, avec un numéro de partie tiré au hasard.',
-        'Les joueurs apparaissent seulement comme « Blancs » et « Noirs » (ou le nom du camp) : le numéro de partie n’est lié ni à ton appareil ni à un nom.'
+        'Les joueurs apparaissent seulement comme « Blancs » et « Noirs » (ou le nom du camp) : le numéro de partie n’est lié ni à ton appareil ni à un nom.',
+        'Course de problèmes : seulement les réglages (catégories, difficultés, durée), l’avancement et les scores, avec les joueurs numérotés « Joueur 1, 2… ». Partagée seulement si tous les joueurs ont accepté.'
       ]],
       ['h', 'Ce qui n’est jamais envoyé'],
       ['ul', [
@@ -169,7 +170,8 @@
         'Un problème résolu rapporte 1 point. Un mauvais coup, ou « Passer », fait perdre le problème et passe au suivant. Au dernier coup d’un problème, tout coup qui fait mat est accepté.',
         'Classement : le plus de points ; à égalité, celui qui a atteint ce score le premier, puis le moins de problèmes ratés.',
         'La course s’arrête à la fin du temps (ou quand tous les joueurs ont fait tous les problèmes). Le créateur peut changer les réglages et lancer une nouvelle manche. S’il est parti, n’importe quel joueur peut le faire.',
-        'Comme pour les parties en ligne, les appareils sont reliés directement et un autre participant prend le relais si l’hôte part. Une course ne compte pas pour le classement Elo.'
+        'Comme pour les parties en ligne, les appareils sont reliés directement et un autre participant prend le relais si l’hôte part. Une course ne compte pas pour le classement Elo.',
+        'Si tous les joueurs ont accepté le partage en direct, l’administrateur voit l’avancement et le résultat de la course, sans aucun nom (voir « Parties en direct »).'
       ]]
     ] }
   ];

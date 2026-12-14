@@ -32,7 +32,7 @@ Pas de build, pas de dépendances npm, pas de linter. Les tests sont de simples 
 
 ## Architecture
 
-- **Modules purs vs modules navigateur.** `chess.js`, `room.js`, `elo.js`, `engineStrength.js`, `memo.js`, `analysis.js`, `multichess.js`, `multiroom.js`, `chat.js`, `statsdata.js`, `livedata.js` utilisent un
+- **Modules purs vs modules navigateur.** `chess.js`, `room.js`, `elo.js`, `engineStrength.js`, `memo.js`, `analysis.js`, `multichess.js`, `multiroom.js`, `raceroom.js`, `chat.js`, `statsdata.js`, `livedata.js` utilisent un
   wrapper UMD `(function (root, factory) {…})` : sans DOM, chargeables sous Node (`require`) et testés dans
   `test/`. Tous les autres fichiers de `public/js/` sont des IIFE qui posent un global sur `window`
   (`U`, `Board`, `GameView`, `Local`, `Online`, `AI`, `Rec`, `EloView`, `Puzzles`, `App`…) et dépendent de
@@ -71,6 +71,11 @@ Pas de build, pas de dépendances npm, pas de linter. Les tests sont de simples 
   recolorées (`public/pieces/`).
   En ligne : `multionline.js` réutilise `Net.Session` avec `prefix` (`echecs-multi-v1-`) et `makeRoom` → `MultiRoom`
   (`multiroom.js`, pur, testé). Dans `net.js` un siège peut valoir 0 : tester `!= null`, jamais la vérité.
+- **Course de problèmes** : `raceroom.js` (pur, testé : arbitre côté hôte + filtres catégories / difficultés `RaceRoom.pool`)
+  et écran `race.js` (global `Race`, accessible depuis « Problèmes »). `net.js` avec `prefix` `echecs-course-v1-` et
+  `makeRoom` → `RaceRoom`. Les problèmes viennent de `Puzzles.load` ; l'état ne transporte que leurs ids (`order`). Temps
+  diffusés en relatif (`startIn`, `left`), phase déduite de l'heure de l'hôte, `tick` envoyé par un client à la fin. Direct
+  admin : `Live.race` (hôte seul, `s.live`), corps `LiveData.buildRace` = scores anonymes dans l'ordre du classement.
 - **Statistiques anonymes** : `stats.js` (global `Stats.track(e, props)`) met en file des événements filtrés par `statsdata.js` (liste
   autorisée, identique à celle du serveur) et les poste au relais (`window.STATS_URL`, rien en local) ; désactivable par
   `U.store` `stats-off`. Ne jamais y mettre de nom, message, coup ni identifiant.

@@ -89,6 +89,9 @@ voit en direct dans l'onglet « En direct » (`GET /api/admin?a=live`).
 - **Reçu et stocké** (`lib/live.js`) : identifiant aléatoire de partie (`gid`), mode (`local`, `ai`, `online`,
   `multi_local`, `multi_online`), variante, position de départ 960, équipes, liste des coups (UCI, ou « de-vers » en
   parties à plusieurs, 700 maximum), pendule, fin de partie (raison et gagnant) et instants de début / dernière mise à jour.
+  Course de problèmes (`m` et `var` = `race`, aucun coup) : `rc = { ph (lobby|countdown|run|over), rd (manche), dur (s),
+  n (nombre de problèmes), left (ms), cats, diffs, sc }` où `sc` liste, dans l'ordre du classement, des scores anonymes
+  `[points, ratés, problèmes faits, connecté 0|1, n° d'arrivée]` ; `end = { r: 'race' }` une fois la course finie.
 - **Jamais reçu ni stocké** : nom, pseudo, message de chat, code de salle, identifiant d'appareil, adresse IP (l'IP ne sert
   qu'aux limites d'envoi, clés Redis éphémères). Tout champ inconnu est ignoré ; un corps invalide donne `400`.
 - **Durées** : clé Redis `live:<gid>` avec expiration de **15 min** sans mise à jour (partie en cours) ou **1 h** (partie
@@ -142,7 +145,7 @@ soit celle du site (protection CSRF). Réponses JSON `{ ok: true, … }` ou `{ e
 | POST | `approve` | `{ number }` : commente le ticket avec le marqueur caché `<!-- admin-approve:propose|edit|delete -->` ; les workflows des problèmes s'en déclenchent (événement `issue_comment`), seulement si le commentaire vient de Turos14 (`OWNER`). Pas d'étiquette : la clé fine-grained du relais ne peut pas en poser (GitHub les ignore). Les étiquettes `*-approved` posées à la main sur GitHub marchent toujours. |
 | POST | `refuse` | `{ number, reason }` : commente « Refusé par la modération : … » puis ferme le ticket (non planifié) |
 | GET | `stats` | `from`, `to` (AAAA-MM-JJ, 400 jours maximum, défaut 30 derniers jours) : compteurs par jour |
-| GET | `live` | parties en direct : `{ now, games: [{ gid, m, var, sf?, teams?, mv, tc?, end?, startedAt, updatedAt }] }` (200 plus récentes ; en cours < 15 min, terminées < 1 h) |
+| GET | `live` | parties en direct : `{ now, games: [{ gid, m, var, sf?, teams?, mv, tc?, end?, rc?, startedAt, updatedAt }] }` (`rc` : courses de problèmes) (200 plus récentes ; en cours < 15 min, terminées < 1 h) |
 | GET | `log` | 100 dernières actions du journal (avec l'auteur `by`) (`admin:log`, Redis, 500 conservées, **sans adresse IP**) |
 
 **L'admin ne fait que poser des étiquettes** (ou refuser et fermer) : la publication d'un problème reste faite par les

@@ -270,7 +270,7 @@ function mkMulti(opts) {
   assert.strictEqual(b.rc.left, 120000 - 1000);
   assert.deepStrictEqual(b.rc.cats, ['mat en 1']);
   assert.deepStrictEqual(b.rc.diffs, ['facile', 'moyen']);
-  assert.deepStrictEqual(b.rc.sc, [[1, 0, 1, 1], [0, 1, 1, 1]], 'classement : Barnabé devant, sans son nom');
+  assert.deepStrictEqual(b.rc.sc, [[1, 0, 1, 1, 1], [0, 1, 1, 1, 0]], 'classement : Barnabé (2e arrivé) devant, sans son nom');
   var json = JSON.stringify(b);
   assert(!/Zo|Barn|Spect|QWERT|p1|"A"|"B"/.test(json), 'aucun nom, code de salle ni problème : ' + json);
   t += 200000;

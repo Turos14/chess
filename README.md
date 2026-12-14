@@ -21,8 +21,9 @@ Application web en JS / CSS / HTML (sans framework, code ES5 pour les anciens iO
   envoyés par lots au relais (ouvertures, parties, problèmes, erreurs de connexion en ligne, navigateur / système, version) ;
   jamais de nom, de message, de coup ni d'identifiant d'appareil. Rien n'est envoyé en développement local.
 - **Parties en direct** (consentement demandé au premier lancement, modifiable sous la liste de l'écran « Règles ») : si tu acceptes,
-  l'administrateur voit en direct les coups de tes parties en cours (locales, IA, en ligne, à plusieurs), **sans aucun nom ni
-  pseudo**, supprimés 15 min après le dernier coup (1 h après la fin). En ligne, partagée seulement si tous les joueurs ont accepté.
+  l'administrateur voit en direct les coups de tes parties en cours (locales, IA, en ligne, à plusieurs) et l'avancement / le
+  résultat des courses de problèmes (scores de « Joueur 1, 2… »), **sans aucun nom ni pseudo**, supprimés 15 min après la
+  dernière activité (1 h après la fin). En ligne, partagée seulement si tous les joueurs ont accepté.
 - **Règles** : écran « Règles » depuis l'accueil, et « Règles » dans le menu d'une partie (ouvre la variante jouée).
 - **Partie contre Hulotte** (la chouette, jouée par Stockfish calibré approximativement sur l'Elo visé) : choisis ta couleur, le niveau
   de l'IA (pré-rempli avec ton Elo actuel si ton nom est suivi), avec ou sans pendule. L'IA ne compte jamais pour
@@ -97,6 +98,13 @@ Application web en JS / CSS / HTML (sans framework, code ES5 pour les anciens iO
   sur chaque problème : rouvre l'éditeur avec sa position et sa solution, puis envoie une demande de modification —
   appliquée seulement après validation dans l'admin (voir « Comment marche la modification de
   problèmes »).
+- **Course de problèmes** (bouton dans l'onglet « Problèmes ») : course **privée en ligne** entre amis (pair-à-pair, code
+  de 5 caractères, 12 joueurs max., spectateurs possibles). Le créateur choisit **une ou plusieurs catégories** et **une ou
+  plusieurs difficultés** (aucune = toutes) parmi les problèmes publics, et la durée (1, 2, 3 ou 5 min) ; il lance la
+  course quand tout le monde est là. Même suite de problèmes pour tous (mélangée à chaque manche), compte à rebours de
+  3 s, puis chacun avance à son rythme : 1 point par problème résolu, un mauvais coup ou « Passer » fait perdre le
+  problème. Classement en direct, résultats à la fin, « Nouvelle manche » et « Réglages » pour le créateur (ou n'importe
+  quel joueur s'il est parti). Bascule d'hôte et reprise comme pour les parties en ligne.
 - **Aide-mémoire** (onglet dédié) : enchaînements de coups à retenir (ouvertures, pièges, finales…), joués sur
   l'échiquier depuis la position initiale ou une position placée à la main (éditeur de plateau proposé à la création,
   modifiable ensuite), avec un titre et des notes. Navigation coup par coup ; rejouer un autre coup au
@@ -300,6 +308,8 @@ public/js/net.js     réseau pair-à-pair, bascule d'hôte
 public/js/memo.js    aide-mémoire : mise en forme, recherche des enchaînements (module pur, testable sous Node)
 public/js/memoview.js écran « Aide-mémoire » et son stockage local (navigateur)
 public/js/puzzles.js écran « Problèmes » (liste publique, résolution, proposition via le relais)
+public/js/raceroom.js course de problèmes côté hôte (arbitre, filtres catégories / difficultés), testable sous Node
+public/js/race.js    écrans de la course de problèmes (création / rejoindre, course, classement)
 public/data/puzzles.json  liste publique des problèmes (modifiée uniquement par l'Action GitHub)
 public/js/           util, clock, board, gameview, pendule, local, online, app
 public/vendor/       PeerJS (MIT) et Stockfish.js 10 (GPL-3.0)

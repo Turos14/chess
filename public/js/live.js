@@ -153,13 +153,33 @@
     } catch (e) { /* ignore */ }
   }
 
+  // Course de problèmes (race.js) : appelée par l'hôte à chaque état reçu. gid null = pas (ou plus) de partage
+  // (un joueur a refusé, cet appareil n'est plus l'hôte) ; seule la course déjà partagée par cet appareil est retirée.
+  var raceShared = null;
+  function race(gid, state) {
+    try {
+      if (!enabled() || !url()) return;
+      if (!gid) {
+        if (raceShared && state && state.live === false) { var old = raceShared; raceShared = null; sendStop(old); }
+        return;
+      }
+      var body = LiveData.buildRace({ gid: gid, state: state });
+      if (!body) return;
+      var rc = body.rc, key = [rc.ph, rc.rd, rc.dur, rc.n, rc.cats.join(','), rc.diffs.join(','), JSON.stringify(rc.sc)].join('|');
+      var g = games[gid];
+      if (g && g.key === key) return;
+      raceShared = gid;
+      queue(gid, key, body, !!body.end || rc.ph !== 'run');
+    } catch (e) { /* ignore */ }
+  }
+
   // Fenêtre de consentement à la première utilisation
   function ask(done) {
     try {
       if (asked() || asking || U.dialogOpen()) { if (done) done(); return; }
       asking = true;
       var node = U.el('div', 'live-ask');
-      node.appendChild(U.el('p', null, 'L’administrateur de l’appli peut voir en direct les coups de tes parties en cours (locales, contre l’IA et en ligne), sans aucun nom ni pseudo. Cela sert à repérer les bugs et à modérer.'));
+      node.appendChild(U.el('p', null, 'L’administrateur de l’appli peut voir en direct les coups de tes parties en cours (locales, contre l’IA et en ligne) et les scores de tes courses de problèmes, sans aucun nom ni pseudo. Cela sert à repérer les bugs et à modérer.'));
       node.appendChild(U.el('p', null, 'Rien n’est gardé au-delà de 15 minutes après la fin de la partie. Tu pourras changer d’avis à tout moment dans l’écran « Règles ». En ligne, la partie n’est partagée que si les deux joueurs ont accepté.'));
       function answer(on) { asking = false; setEnabled(on); if (done) done(on); }
       U.dialog({ title: 'Partager tes parties en direct ?', node: node, buttons: [
@@ -174,5 +194,5 @@
     window.addEventListener('pagehide', function () { flushAll(true); }, false);
   } catch (e) { /* ignore */ }
 
-  window.Live = { enabled: enabled, setEnabled: setEnabled, asked: asked, ask: ask, sync: sync, closed: closed };
+  window.Live = { enabled: enabled, setEnabled: setEnabled, asked: asked, ask: ask, sync: sync, closed: closed, race: race };
 })();

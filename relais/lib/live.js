@@ -87,7 +87,7 @@ function parse(data) {
   return { gid: gid, game: game };
 }
 
-// Course de problèmes : { v, gid, m:'race', var:'race', rc:{ ph, rd, dur, n, left, cats, diffs, sc:[[points, ratés, faits, connecté]] }, end?:{r:'race'} }
+// Course de problèmes : { v, gid, m:'race', var:'race', rc:{ ph, rd, dur, n, left, cats, diffs, sc:[[points, ratés, faits, connecté, n° d'arrivée]] }, end?:{r:'race'} }
 function parseRace(data, gid) {
   if (data['var'] !== 'race') return { error: 'Variante incompatible avec le mode.' };
   var rc = data.rc;
@@ -107,8 +107,9 @@ function parseRace(data, gid) {
   if (!Array.isArray(rc.sc) || rc.sc.length > RACE_MAX_PLAYERS) return { error: 'Scores invalides.' };
   for (i = 0; i < rc.sc.length; i++) {
     var p = rc.sc[i];
-    if (!Array.isArray(p) || p.length !== 4 || !isInt(p[0], 0, RACE_MAX_N) || !isInt(p[1], 0, RACE_MAX_N) || !isInt(p[2], 0, RACE_MAX_N) || !isInt(p[3], 0, 1)) return { error: 'Scores invalides.' };
-    sc.push([p[0], p[1], p[2], p[3]]);
+    if (!Array.isArray(p) || p.length !== 5 || !isInt(p[0], 0, RACE_MAX_N) || !isInt(p[1], 0, RACE_MAX_N) || !isInt(p[2], 0, RACE_MAX_N) || !isInt(p[3], 0, 1) ||
+      !isInt(p[4], 0, RACE_MAX_PLAYERS - 1)) return { error: 'Scores invalides.' };
+    sc.push([p[0], p[1], p[2], p[3], p[4]]);
   }
   var game = { m: 'race', 'var': 'race', rc: { ph: rc.ph, rd: rc.rd, dur: rc.dur, n: rc.n, left: rc.left, cats: cats, diffs: diffs, sc: sc } };
   if (data.end !== undefined) {
