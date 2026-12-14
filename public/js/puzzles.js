@@ -693,6 +693,12 @@
     });
   }
 
+  // Pour la course de problèmes (race.js) : même liste, mêmes catégories et niveaux
+  P.load = loadPuzzles;
+  P.computeCategories = computeCategories;
+  P.DIFFICULTIES = DIFFICULTIES;
+  P.DIFF_LABEL = DIFF_LABEL;
+
   P.initScreen = function () {
     U.on(U.$('pz-propose'), 'click', function () { P.openEditor(); });
     U.on(U.$('pzs-back'), 'click', function () { stopTimers(); App.show('puzzles'); });

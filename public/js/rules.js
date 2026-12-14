@@ -161,6 +161,16 @@
         'Chacun peut proposer, modifier ou demander la suppression d’un problème. La position et la solution sont revérifiées automatiquement, puis validées à la main avant publication pour tous.',
         'Pas de contenu offensant dans le titre ou la description ; la solution doit être unique et correcte ; cite l’auteur ou la source si le problème vient d’ailleurs.'
       ]]
+    ] },
+    { id: 'race', title: 'Course de problèmes', blocks: [
+      ['ul', [
+        'Course privée en ligne : le créateur choisit les catégories et les difficultés (plusieurs possibles pour chacune, aucune = toutes) et la durée, puis donne le code de 5 caractères aux autres joueurs (12 au plus).',
+        'Tout le monde reçoit la même suite de problèmes, mélangée à chaque manche. Le créateur lance la course quand tout le monde est là ; après un compte à rebours de 3 secondes, chacun avance à son rythme.',
+        'Un problème résolu rapporte 1 point. Un mauvais coup, ou « Passer », fait perdre le problème et passe au suivant. Au dernier coup d’un problème, tout coup qui fait mat est accepté.',
+        'Classement : le plus de points ; à égalité, celui qui a atteint ce score le premier, puis le moins de problèmes ratés.',
+        'La course s’arrête à la fin du temps (ou quand tous les joueurs ont fait tous les problèmes). Le créateur peut changer les réglages et lancer une nouvelle manche. S’il est parti, n’importe quel joueur peut le faire.',
+        'Comme pour les parties en ligne, les appareils sont reliés directement et un autre participant prend le relais si l’hôte part. Une course ne compte pas pour le classement Elo.'
+      ]]
     ] }
   ];
 

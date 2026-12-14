@@ -16,11 +16,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1b1d22">
 <meta name="format-detection" content="telephone=no">
-<link rel="manifest" href="manifest.json?v=40">
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=40">
-<link rel="icon" href="icons/icon-192.png?v=40">
-<link rel="stylesheet" href="css/style.css?v=40">
-<link rel="stylesheet" href="css/pieces.css?v=40">
+<link rel="manifest" href="manifest.json?v=41">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=41">
+<link rel="icon" href="icons/icon-192.png?v=41">
+<link rel="stylesheet" href="css/style.css?v=41">
+<link rel="stylesheet" href="css/pieces.css?v=41">
 </head>
 <body>
 
@@ -217,6 +217,7 @@
   <div class="content">
     <p class="hint">Ajoutés par tout le monde, visibles par tout le monde (envoyés puis validés par Turos14 avant
       publication). <button id="pz-propose" class="btn small" type="button">Proposer un problème</button></p>
+    <button class="btn primary big" data-go="race-setup">Course de problèmes entre amis</button>
     <input id="pz-search" class="txt" type="search" placeholder="Rechercher (titre, auteur, catégorie…)" autocomplete="off">
     <div id="pz-categories" class="chips"></div>
     <div id="pz-difficulty"></div>
@@ -278,6 +279,52 @@
         <button id="pzs-retry" class="btn">Recommencer</button>
       </div>
       <button id="pzs-next" class="btn primary big">Problème suivant</button>
+    </div>
+  </div>
+</div>
+
+<!-- Course de problèmes : création / rejoindre -->
+<div id="scr-race-setup" class="screen page">
+  <div class="topbar"><button class="back" data-go="puzzles">‹ Problèmes</button><h1>Course de problèmes</h1></div>
+  <div class="content">
+    <p class="hint">Course privée en ligne : résolvez le plus de problèmes possible avant la fin du temps, tous avec la
+      même suite de problèmes. Un problème réussi = 1 point ; une erreur fait passer au suivant.</p>
+    <div id="rc-status" class="hint center"></div>
+    <div id="rc-resume"></div>
+    <h3>Ton nom</h3>
+    <input id="rc-name" class="txt" maxlength="20" placeholder="Nom d’utilisateur" autocomplete="off">
+    <h3>Catégories</h3>
+    <div id="rc-cats" class="chips"></div>
+    <h3>Difficulté</h3>
+    <div id="rc-diffs" class="chips"></div>
+    <h3>Durée</h3>
+    <div id="rc-dur"></div>
+    <div id="rc-count" class="hint"></div>
+    <button id="rc-create" class="btn primary big">Créer la course</button>
+    <h3>Rejoindre une course</h3>
+    <input id="rc-code" class="txt code" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+    <div class="btnrow"><button id="rc-watch" class="btn big">Spectateur</button><button id="rc-join" class="btn primary big">Jouer</button></div>
+    <div id="rc-error" class="error"></div>
+  </div>
+</div>
+
+<!-- Course de problèmes : course -->
+<div id="scr-race" class="screen page">
+  <div class="topbar"><button id="rcg-back" class="back">‹ Quitter</button><h1 id="rcg-title">Course</h1></div>
+  <div class="replay">
+    <div class="rv-left">
+      <div class="race-wrap"><div id="rcg-board"></div><div id="rcg-overlay" class="race-ov"></div></div>
+    </div>
+    <div class="rv-right">
+      <div id="rcg-timer" class="race-timer"></div>
+      <div id="rcg-status" class="hint center"></div>
+      <button id="rcg-start" class="btn primary big">Lancer la course</button>
+      <button id="rcg-skip" class="btn big">Passer ce problème</button>
+      <div id="rcg-players" class="race-players"></div>
+      <div id="rcg-info" class="hint"></div>
+      <div class="rv-ctrl2">
+        <button id="rcg-settings" class="btn">Réglages</button><button id="rcg-code" class="btn">Code</button><button id="rcg-rules" class="btn">Règles</button>
+      </div>
     </div>
   </div>
 </div>
@@ -394,40 +441,42 @@
 <div id="modal"><div id="modal-box" class="box"></div></div>
 <div id="toast"></div>
 
-<script src="js/chess.js?v=40"></script>
-<script src="js/memo.js?v=40"></script>
-<script src="js/util.js?v=40"></script>
-<script src="js/statsdata.js?v=40"></script>
-<script src="js/livedata.js?v=40"></script>
-<script src="js/stats.js?v=40"></script>
-<script src="js/live.js?v=40"></script>
-<script src="js/clock.js?v=40"></script>
-<script src="js/board.js?v=40"></script>
-<script src="js/elo.js?v=40"></script>
-<script src="js/eloChart.js?v=40"></script>
-<script src="js/eloview.js?v=40"></script>
-<script src="js/records.js?v=40"></script>
-<script src="js/puzzles.js?v=40"></script>
-<script src="js/gameview.js?v=40"></script>
-<script src="js/pendule.js?v=40"></script>
-<script src="js/local.js?v=40"></script>
-<script src="js/engineStrength.js?v=40"></script>
-<script src="js/engine.js?v=40"></script>
-<script src="js/analysis.js?v=40"></script>
-<script src="js/coach.js?v=40"></script>
-<script src="js/ai.js?v=40"></script>
-<script src="js/rules.js?v=40"></script>
-<script src="js/chat.js?v=40"></script>
-<script src="js/chatview.js?v=40"></script>
-<script src="js/room.js?v=40"></script>
-<script src="js/net.js?v=40"></script>
-<script src="js/online.js?v=40"></script>
-<script src="js/memoview.js?v=40"></script>
-<script src="js/multichess.js?v=40"></script>
-<script src="js/multiboard.js?v=40"></script>
-<script src="js/multi.js?v=40"></script>
-<script src="js/multiroom.js?v=40"></script>
-<script src="js/multionline.js?v=40"></script>
-<script src="js/app.js?v=40"></script>
+<script src="js/chess.js?v=41"></script>
+<script src="js/memo.js?v=41"></script>
+<script src="js/util.js?v=41"></script>
+<script src="js/statsdata.js?v=41"></script>
+<script src="js/livedata.js?v=41"></script>
+<script src="js/stats.js?v=41"></script>
+<script src="js/live.js?v=41"></script>
+<script src="js/clock.js?v=41"></script>
+<script src="js/board.js?v=41"></script>
+<script src="js/elo.js?v=41"></script>
+<script src="js/eloChart.js?v=41"></script>
+<script src="js/eloview.js?v=41"></script>
+<script src="js/records.js?v=41"></script>
+<script src="js/puzzles.js?v=41"></script>
+<script src="js/gameview.js?v=41"></script>
+<script src="js/pendule.js?v=41"></script>
+<script src="js/local.js?v=41"></script>
+<script src="js/engineStrength.js?v=41"></script>
+<script src="js/engine.js?v=41"></script>
+<script src="js/analysis.js?v=41"></script>
+<script src="js/coach.js?v=41"></script>
+<script src="js/ai.js?v=41"></script>
+<script src="js/rules.js?v=41"></script>
+<script src="js/chat.js?v=41"></script>
+<script src="js/chatview.js?v=41"></script>
+<script src="js/room.js?v=41"></script>
+<script src="js/net.js?v=41"></script>
+<script src="js/online.js?v=41"></script>
+<script src="js/memoview.js?v=41"></script>
+<script src="js/multichess.js?v=41"></script>
+<script src="js/multiboard.js?v=41"></script>
+<script src="js/multi.js?v=41"></script>
+<script src="js/multiroom.js?v=41"></script>
+<script src="js/multionline.js?v=41"></script>
+<script src="js/raceroom.js?v=41"></script>
+<script src="js/race.js?v=41"></script>
+<script src="js/app.js?v=41"></script>
 </body>
 </html>

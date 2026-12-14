@@ -448,7 +448,7 @@
     pwa: { '1': 'Appli installée', '0': 'Navigateur' },
     k: { server: 'Serveur injoignable', peer_unavailable: 'Partie introuvable', webrtc: 'Connexion WebRTC impossible', timeout: 'Délai dépassé', host_lost: 'Hôte perdu', rejected: 'Refusé', other: 'Autre' },
     ph: { connect: 'À la connexion', game: 'En cours de partie' },
-    g: { duo: 'À deux', multi: 'À plusieurs' },
+    g: { duo: 'À deux', multi: 'À plusieurs', race: 'Course de problèmes' },
     role: { host: 'Hôte', guest: 'Invité' }
   };
   function lab(map, v) { return (L[map] && L[map][v]) || v; }

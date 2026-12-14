@@ -23,6 +23,7 @@
     else if (name === 'memo') MemoView.renderList();
     else if (name === 'rules') Rules.mount(U.$('rules-list'));
     else if (name === 'multi-setup') MultiOnline.refreshSetup();
+    else if (name === 'race-setup') Race.renderSetup();
     if (!newEl) return;
 
     clearTimeout(pendingTimer);
@@ -68,6 +69,7 @@
     if (current === 'pendule') Pendule.quitConfirm();
     else if (current === 'game') GameView.quit();
     else if (current === 'multi') Multi.quit();
+    else if (current === 'race') Race.quit();
   }, false);
 
   function ready() {
@@ -88,6 +90,7 @@
     MemoView.initScreen();
     Multi.initScreen();
     MultiOnline.init();
+    Race.initScreen();
     App.show('home');
     Stats.track('app_open');
     // Consentement au partage des parties en direct, demandé une seule fois (après l'affichage de l'accueil)

@@ -309,3 +309,28 @@ textarea.pgn { width: 100%; height: 200px; background: #14161a; color: #eee; fon
 .rules-body li { margin: 4px 0; }
 .rules-body dt { font-weight: bold; color: #fff; margin-top: 8px; }
 .rules-body dd { margin: 2px 0 0; }
+
+/* Course de problèmes */
+.race-wrap { position: relative; margin: 0 auto; display: table; }
+.race-ov { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; pointer-events: none; text-align: center;
+  font-size: 54px; font-weight: 700; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.8); background: rgba(20,22,27,.35); }
+.race-ov.show { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
+.race-ov.ok { color: #6fdc8c; background: rgba(20,22,27,.15); }
+.race-ov.bad { color: #ff7b7b; background: rgba(20,22,27,.15); }
+.race-timer { font-size: 34px; font-weight: 700; text-align: center; font-family: "SF Mono", Menlo, Consolas, monospace; margin: 6px 0 2px; }
+.race-timer.low { color: #ff7b7b; }
+#rcg-start, #rcg-skip { margin: 6px 0; }
+.race-players { margin: 6px 0; }
+.race-row { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-items: center; align-items: center;
+  padding: 7px 10px; border-radius: 10px; background: #23262d; margin: 4px 0; }
+.race-row.me { background: #2c3a5c; }
+.race-row.off { opacity: .55; }
+.race-name { -webkit-flex: 1; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race-score { font-weight: 700; font-size: 20px; margin-left: 8px; font-family: "SF Mono", Menlo, Consolas, monospace; }
+.race-bar { -webkit-flex-basis: 100%; flex-basis: 100%; height: 4px; background: #363a45; border-radius: 2px; margin-top: 5px; overflow: hidden; }
+.race-bar i { display: block; height: 100%; background: #3d7eff; }
+.race-err { -webkit-flex-basis: 100%; flex-basis: 100%; font-size: 12px; color: #8f97a6; margin-top: 3px; }
+#scr-race.land .replay { display: -webkit-box; display: -webkit-flex; display: flex; }
+#scr-race.land .rv-left { -webkit-flex: none; flex: none; }
+#scr-race.land .rv-right { -webkit-flex: 1; flex: 1; padding-left: 12px; min-width: 0; }
