@@ -63,6 +63,18 @@ assertNeutral(eve.title); assertNeutral(eve.body);
 assert.strictEqual(C.field(eve.body, 'Raison de la modification (optionnel)'), '@x #3');
 
 // Refus
+// Solution avec branches et sous-branches : transmise telle quelle, relue par l'Action (ligne principale + variations)
+var br = buildIssue({ kind: 'propose', fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', solution: ' d1d8 ( d1e1 g8f8 ( h7h6 e1e8 ) e1e8 ) ' });
+assert(!br.error, br.error);
+var brr = C.readPuzzleFields(br.body);
+assert(!brr.error, brr.error);
+assert.deepStrictEqual(brr.puzzle.solution, ['d1d8']);
+assert.strictEqual(brr.puzzle.variations, 'd1d8 (d1e1 g8f8 (h7h6 e1e8) e1e8)');
+assert.strictEqual(C.readPuzzleFields(buildIssue({ kind: 'propose', fen: '7k/6pp/8/8/8/8/8/5R1K w - - 0 1', solution: 'f1f8' }).body).puzzle.variations, null);
+['(e2e4)', 'e2e4 (', 'e2e4 )', 'e2e4 ()', 'e2e4 (e7e5))', 'e2e4 [e7e5]'].forEach(function (s) {
+  assert(buildIssue({ kind: 'propose', fen: '7k/8/8/8/8/8/8/K7 w - - 0 1', solution: s }).error, s);
+});
+assert(/illégal/.test(C.readPuzzleFields(buildIssue({ kind: 'propose', fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1', solution: 'd1d8 (a1a2)' }).body).error));
 assert(buildIssue({ kind: 'propose', fen: '', solution: 'e2e4' }).error);
 assert(buildIssue({ kind: 'propose', fen: Array(200).join('x'), solution: 'e2e4' }).error);
 assert(buildIssue({ kind: 'propose', fen: '7k/8/8/8/8/8/8/K7 w - - 0 1', solution: 'e2e4 ### x' }).error);

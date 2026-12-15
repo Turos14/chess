@@ -7,6 +7,7 @@ var path = require('path');
 var fs = require('fs');
 var cp = require('child_process');
 var Chess = require(path.join(__dirname, '..', 'public', 'js', 'chess.js'));
+var PuzzleTree = require(path.join(__dirname, '..', 'public', 'js', 'puzzletree.js'));
 
 var DATA_PATH = path.join(__dirname, '..', 'public', 'data', 'puzzles.json');
 var DIFFICULTY_MAP = { 'Facile': 'facile', 'Moyen': 'moyen', 'Difficile': 'difficile' };
@@ -58,19 +59,15 @@ function readPuzzleFields(body) {
   if (difficultyLabel && !difficulty) return { error: 'Niveau de difficulté invalide : « ' + difficultyLabel + ' » (attendu : Facile, Moyen ou Difficile).' };
   if (description && description.length > DESCRIPTION_MAX) return { error: 'Description trop longue (' + description.length + ' caractères, maximum ' + DESCRIPTION_MAX + ').' };
 
-  var uci = solutionRaw.replace(/^\s+|\s+$/g, '').split(/\s+/).filter(function (s) { return s; });
-  if (!uci.length) return { error: 'Solution manquante.' };
-
-  var game;
-  try { game = new Chess.Game(fen); } catch (e) { return { error: 'FEN invalide : ' + e.message }; }
-  for (var i = 0; i < uci.length; i++) {
-    var m = /^([a-h][1-8])([a-h][1-8])([qrbn])?$/i.exec(uci[i]);
-    if (!m) return { error: 'Coup illisible : « ' + uci[i] + ' » (format attendu : e2e4, ou e7e8q pour une promotion).' };
-    var rec = null;
-    try { rec = game.move(m[1], m[2], m[3] || null); } catch (e) { rec = null; }
-    if (!rec) return { error: 'Le coup n°' + (i + 1) + ' (« ' + uci[i] + ' ») n’est pas légal dans cette position.' };
-  }
-  return { puzzle: { fen: fen, solution: uci, title: title, category: category, difficulty: difficulty, description: description } };
+  // Solution avec branches possibles (« d1h5 g7g6 (g8f6 h5f7) h5f7 », voir public/js/puzzletree.js) : `solution` garde
+  // la ligne principale (lue par les anciennes versions de l'appli), `variations` l'arbre complet s'il a des branches.
+  var parsed = PuzzleTree.parse(solutionRaw);
+  if (parsed.error) return { error: parsed.error };
+  var err = PuzzleTree.validate(fen, parsed.tree, Chess);
+  if (err) return { error: err };
+  var variations = PuzzleTree.branched(parsed.tree) ? PuzzleTree.toText(parsed.tree) : null;
+  return { puzzle: { fen: fen, solution: PuzzleTree.mainLine(parsed.tree), variations: variations, title: title, category: category,
+    difficulty: difficulty, description: description } };
 }
 
 function comment(issueNumber, msg) {

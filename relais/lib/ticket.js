@@ -9,7 +9,7 @@
  * habituel (`edit-puzzle` + `edit-approved`, `delete-puzzle` + `delete-approved`). */
 'use strict';
 
-var LIMITS = { fen: 100, solution: 400, title: 80, author: 30, category: 120, description: 1000, reason: 300, id: 20, ids: 200 };
+var LIMITS = { fen: 100, solution: 2000, title: 80, author: 30, category: 120, description: 1000, reason: 300, id: 20, ids: 200 };
 var DIFFICULTY_LABEL = { facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile' };
 var NO_RESPONSE = '_No response_';
 
@@ -52,9 +52,23 @@ function body(fields) {
   return fields.map(function (f) { return '### ' + f[0] + '\n\n' + (f[1] || NO_RESPONSE); }).join('\n\n') + '\n';
 }
 
+// Coups UCI séparés par des espaces, avec branches éventuelles entre parenthèses (« d1h5 g7g6 (g8f6 h5f7) h5f7 ») :
+// forme et parenthèses seulement, la légalité des coups est revérifiée par l'Action GitHub (public/js/puzzletree.js).
+function validSolution(s) {
+  var tokens = s.replace(/([()])/g, ' $1 ').split(/\s+/).filter(Boolean), depth = 0, prevMove = false, i;
+  if (!tokens.length || tokens[0] === '(') return false;
+  for (i = 0; i < tokens.length; i++) {
+    if (tokens[i] === '(') { if (!prevMove) return false; depth++; prevMove = false; }
+    else if (tokens[i] === ')') { if (!depth || tokens[i - 1] === '(') return false; depth--; prevMove = true; }
+    else if (/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(tokens[i])) prevMove = true;
+    else return false;
+  }
+  return depth === 0;
+}
+
 // Champs communs à une proposition et à une modification. Retourne { error } ou { fields, title }.
 function puzzleFields(d) {
-  var fen = line(d.fen), solution = line(d.solution).split(/\s+/).join(' ');
+  var fen = line(d.fen), solution = line(d.solution).replace(/\s*\(\s*/g, ' (').replace(/\s*\)/g, ')').replace(/^\s+/, '').split(/\s+/).join(' ');
   var title = line(d.title), category = line(d.category), description = block(d.description);
   var difficulty = d.difficulty ? DIFFICULTY_LABEL[line(d.difficulty).toLowerCase()] : '';
   var err = check('fen', fen, true) || check('solution', solution, true) || check('title', title) ||
@@ -62,7 +76,7 @@ function puzzleFields(d) {
   if (err) return { error: err };
   if (d.difficulty && !difficulty) return { error: 'Niveau de difficulté invalide.' };
   if (!/^[1-8pnbrqkPNBRQK\/]+ [wb] [-A-Ha-hKQkq]+ [-a-h1-8]+( \d+ \d+)?$/.test(fen)) return { error: 'FEN invalide.' };
-  if (!/^([a-h][1-8][a-h][1-8][qrbn]?)( [a-h][1-8][a-h][1-8][qrbn]?)*$/i.test(solution)) return { error: 'Solution invalide (coups UCI attendus, ex : e2e4).' };
+  if (!validSolution(solution)) return { error: 'Solution invalide (coups UCI attendus, ex : e2e4 ; branches entre parenthèses).' };
   title = neutralize(title); category = neutralize(category); description = neutralize(description);
   return {
     title: title,

@@ -32,6 +32,7 @@ body:
       description: >-
         Coups séparés par des espaces, format UCI (ex : e2e4, ou e7e8q pour une promotion).
         Le 1er coup est celui à trouver ; les suivants alternent avec les réponses forcées de l'adversaire.
+        Branches possibles entre parenthèses, après le coup qu'elles remplacent (ex : d1h5 g7g6 (g8f6 h5f7) h5f7).
     validations:
       required: true
   - type: input

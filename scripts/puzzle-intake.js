@@ -29,7 +29,7 @@ var num = parseInt(issueNumber, 10);
 var id = 'gh-' + num;
 var p = read.puzzle;
 var puzzle = {
-  id: id, fen: p.fen, solution: p.solution, title: p.title, author: C.field(body, 'Pseudo (optionnel)') || login,
+  id: id, fen: p.fen, solution: p.solution, variations: p.variations || undefined, title: p.title, author: C.field(body, 'Pseudo (optionnel)') || login,
   category: p.category, difficulty: p.difficulty, description: p.description, addedAt: Date.now()
 };
 var idx = -1;

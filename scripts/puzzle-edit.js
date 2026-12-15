@@ -30,7 +30,7 @@ if (read.error) fail(read.error);
 
 var old = list[idx], p = read.puzzle;
 list[idx] = {
-  id: old.id, fen: p.fen, solution: p.solution, title: p.title, author: old.author,
+  id: old.id, fen: p.fen, solution: p.solution, variations: p.variations || undefined, title: p.title, author: old.author,
   category: p.category, difficulty: p.difficulty, description: p.description,
   addedAt: old.addedAt, editedAt: Date.now()
 };

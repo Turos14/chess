@@ -2,6 +2,7 @@ var assert = require('assert');
 var fs = require('fs');
 var path = require('path');
 var Chess = require('../public/js/chess.js');
+var PuzzleTree = require('../public/js/puzzletree.js');
 
 // Garde-fou : les problèmes fournis avec le site doivent toujours être une FEN + solution légales,
 // vérifiées avec le même moteur que le site et que l'Action GitHub d'intégration (scripts/puzzle-intake.js).
@@ -25,6 +26,14 @@ list.forEach(function (p) {
   }
 
   if (p.description != null) assert(typeof p.description === 'string' && p.description.length <= 1000, 'description invalide pour #' + p.id);
+
+  // Branches (facultatif) : arbre légal dont la ligne principale est `solution`
+  if (p.variations != null) {
+    var t = PuzzleTree.parse(p.variations);
+    assert(!t.error, 'variations illisibles pour #' + p.id + ' : ' + t.error);
+    assert.strictEqual(PuzzleTree.validate(p.fen, t.tree, Chess), null, 'variations illégales pour #' + p.id);
+    assert.deepStrictEqual(PuzzleTree.mainLine(t.tree), p.solution, 'ligne principale ≠ solution pour #' + p.id);
+  }
 
   var g = new Chess.Game(p.fen);   // doit analyser sans exception
   p.solution.forEach(function (u, i) {
