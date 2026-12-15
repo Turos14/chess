@@ -91,8 +91,8 @@ Application web en JS / CSS / HTML (sans framework, code ES5 pour les anciens iO
   validation dans l'admin (voir « Comment marche la suppression de problèmes »). **Catégorie** et **niveau de difficulté** (optionnels, choisis par le créateur à la
   proposition) : la liste publique affiche un onglet par catégorie utilisée (créé automatiquement, aucune liste
   figée à l'avance) et un filtre par niveau (Facile / Moyen / Difficile), pour que chaque joueur choisisse ce qu'il
-  veut résoudre. Un problème peut avoir **plusieurs catégories** (séparées par des virgules à la proposition, liste
-  dans `puzzles.json`) : il apparaît alors dans chaque onglet. Un champ **Rechercher** filtre la liste par titre,
+  veut résoudre. Un problème peut avoir **plusieurs catégories** (à la proposition : touche une ou plusieurs catégories
+  existantes, et/ou écris-en de nouvelles séparées par des virgules ; liste dans `puzzles.json`) : il apparaît alors dans chaque onglet. Un champ **Rechercher** filtre la liste par titre,
   auteur, catégorie, niveau ou description (sans tenir compte des majuscules ni des accents). Le créateur peut
   ajouter une **description** (texte libre, 1000 caractères max.) affichée sous le problème. Bouton **« Modif. »**
   sur chaque problème : rouvre l'éditeur avec sa position et sa solution, puis envoie une demande de modification —

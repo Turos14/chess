@@ -640,11 +640,35 @@
     row.appendChild(titleIn);
     if (!editing) row.appendChild(authorIn);   // une modification garde l'auteur d'origine
     node.appendChild(row);
+    // Catégories : touche celles qui existent déjà (plusieurs possibles) ; le champ texte garde la liste choisie et
+    // sert aussi à en écrire de nouvelles (séparées par des virgules).
+    var catChips = U.el('div', 'chips pz-cat-chips');
     var categoryIn = U.el('input', 'txt');
-    categoryIn.placeholder = 'Catégories (optionnel, séparées par des virgules : Mats, Tactique)';
+    categoryIn.placeholder = 'Nouvelles catégories (optionnel, séparées par des virgules)';
     categoryIn.setAttribute('autocomplete', 'off');
     categoryIn.value = U.store.get('puzzleCategory', '');
+    node.appendChild(U.el('p', 'hint', 'Catégories (optionnel) : touche une ou plusieurs catégories existantes, ou écris-en de nouvelles.'));
+    node.appendChild(catChips);
     node.appendChild(categoryIn);
+    function typedCats() {
+      return categoryIn.value.split(',').map(function (c) { return c.replace(/^\s+|\s+$/g, ''); }).filter(function (c) { return c; });
+    }
+    function paintCatChips() {
+      U.clear(catChips);
+      var existing = computeCategories(allPuzzles || []);
+      catChips.style.display = existing.length ? '' : 'none';
+      var chosen = typedCats().map(function (c) { return c.toLowerCase(); });
+      existing.forEach(function (c) {
+        catChips.appendChild(U.button(c, 'chip' + (chosen.indexOf(c.toLowerCase()) >= 0 ? ' on' : ''), function () {
+          var list = typedCats(), key = c.toLowerCase(), kept = list.filter(function (x) { return x.toLowerCase() !== key; });
+          if (kept.length === list.length) kept.push(c);
+          categoryIn.value = kept.join(', ');
+          paintCatChips();
+        }));
+      });
+    }
+    U.on(categoryIn, 'input', paintCatChips);
+    U.on(categoryIn, 'keyup', paintCatChips);   // anciens navigateurs sans évènement « input » fiable
     var descIn = U.el('textarea', 'txt pz-desc-in');
     descIn.placeholder = 'Description (optionnel) : contexte, thème, consigne…';
     descIn.setAttribute('maxlength', String(DESCRIPTION_MAX));
@@ -655,6 +679,9 @@
       categoryIn.value = categoriesOf(editing).join(', ');
       descIn.value = editing.description || '';
     }
+    paintCatChips();
+    // Liste pas encore chargée (éditeur ouvert sans passer par la liste) : on la charge pour proposer les catégories
+    if (!allPuzzles) loadPuzzles(function (err, list) { if (!err && list && !allPuzzles) { allPuzzles = list; paintCatChips(); } });
     node.appendChild(U.el('p', 'hint', 'Niveau de difficulté (optionnel) :'));
     var diffBox = U.el('div');
     node.appendChild(diffBox);
