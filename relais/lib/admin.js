@@ -84,14 +84,15 @@ var KINDS = [
   // `legacy` : étiquette des tickets ouverts directement sur GitHub (ancien formulaire, plus traités automatiquement).
   { kind: 'propose', pending: 'puzzle-pending', legacy: 'puzzle', approved: 'puzzle-approved' },
   { kind: 'edit', pending: 'edit-puzzle', approved: 'edit-approved' },
-  { kind: 'delete', pending: 'delete-puzzle', approved: 'delete-approved' }
+  { kind: 'delete', pending: 'delete-puzzle', approved: 'delete-approved' },
+  { kind: 'race', pending: 'race-puzzle', approved: 'race-approved' }
 ];
 function labelNames(labels) {
   return (labels || []).map(function (l) { return typeof l === 'string' ? l : (l && l.name) || ''; });
 }
 // Préfixes de titre posés par le relais et les formulaires : repli quand GitHub a ignoré les étiquettes (constaté :
 // une clé « fine-grained » crée le ticket mais ses étiquettes sont perdues sans erreur).
-var TITLE_KINDS = [['[Problème]', 'propose'], ['[Modification]', 'edit'], ['[Suppression]', 'delete']];
+var TITLE_KINDS = [['[Problème]', 'propose'], ['[Modification]', 'edit'], ['[Suppression]', 'delete'], ['[Courses]', 'race']];
 function kindOfTitle(title) {
   var t = String(title == null ? '' : title).replace(/\u200B/g, '').replace(/^\s+/, '');
   for (var i = 0; i < TITLE_KINDS.length; i++) if (t.indexOf(TITLE_KINDS[i][0]) === 0) return TITLE_KINDS[i][1];

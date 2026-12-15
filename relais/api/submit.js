@@ -71,6 +71,8 @@ module.exports = async function handler(req, res) {
   if (!data || typeof data !== 'object') return send(res, 400, { error: 'Demande illisible.' });
   if (data.website) return send(res, 200, { ok: true });   // champ piège rempli : robot, on ignore en silence
 
+  // Activer / désactiver des problèmes pour les courses : réservé à l'admin (api/admin.js, action publish).
+  if (data.kind === 'race') return send(res, 403, { error: 'Demande réservée à l’administration.' });
   // Validation d'abord : une demande invalide ne crée rien et ne consomme pas le plafond global.
   var issue = buildIssue(data);
   if (issue.error) return send(res, 400, { error: issue.error });

@@ -9,7 +9,7 @@
  * habituel (`edit-puzzle` + `edit-approved`, `delete-puzzle` + `delete-approved`). */
 'use strict';
 
-var LIMITS = { fen: 100, solution: 2000, title: 80, author: 30, category: 120, description: 1000, reason: 300, id: 20, ids: 200 };
+var LIMITS = { fen: 100, solution: 2000, title: 80, author: 30, category: 120, description: 1000, reason: 300, id: 20, ids: 3000 };
 var DIFFICULTY_LABEL = { facile: 'Facile', moyen: 'Moyen', difficile: 'Difficile' };
 var NO_RESPONSE = '_No response_';
 
@@ -85,7 +85,7 @@ function puzzleFields(d) {
   };
 }
 
-// d : { kind: 'propose'|'edit'|'delete', ... }. Retourne { error } ou { title, body, labels }.
+// d : { kind: 'propose'|'edit'|'delete'|'race', ... } (race : { on: ids, off: ids }). Retourne { error } ou { title, body, labels }.
 function buildIssue(d) {
   d = d || {};
   var p, id, err;
@@ -128,7 +128,23 @@ function buildIssue(d) {
       labels: ['delete-puzzle']
     };
   }
+  if (d.kind === 'race') {
+    // Problèmes activés / désactivés pour la course de problèmes (admin seulement : refusé par api/submit.js)
+    var on = idList(d.on), off = idList(d.off);
+    if ((err = check('ids', on)) || (err = check('ids', off))) return { error: err };
+    if (!on && !off) return { error: 'Aucun problème à activer ou désactiver.' };
+    if ((on && !/^[\w-]+( [\w-]+)*$/.test(on)) || (off && !/^[\w-]+( [\w-]+)*$/.test(off))) return { error: 'Identifiant invalide.' };
+    var n = (on ? on.split(' ').length : 0) + (off ? off.split(' ').length : 0);
+    return {
+      title: '[Courses] ' + n + ' problème' + (n > 1 ? 's' : ''),
+      body: body([['Activer pour les courses', on], ['Désactiver pour les courses', off]]),
+      labels: ['race-puzzle']
+    };
+  }
   return { error: 'Type de demande inconnu.' };
+}
+function idList(v) {
+  return line(Array.isArray(v) ? v.join(' ') : v).split(/[\s,]+/).filter(function (s) { return s; }).join(' ');
 }
 
 module.exports = { buildIssue: buildIssue, LIMITS: LIMITS, neutralize: neutralize };

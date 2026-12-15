@@ -82,6 +82,23 @@ assert(buildIssue({ kind: 'propose', fen: '7k/8/8/8/8/8/8/K7 w - - 0 1', solutio
 assert(buildIssue({ kind: 'edit', id: 'gh 30; rm', fen: '7k/8/8/8/8/8/8/K7 w - - 0 1', solution: 'a1a2' }).error);
 assert(buildIssue({ kind: 'hack' }).error);
 
+// Courses : activer / désactiver (admin), relu par scripts/puzzle-race.js
+var rc = buildIssue({ kind: 'race', on: ['gh-1', 'gh-2'], off: 'seed-1, seed-2' });
+assert(!rc.error, rc.error);
+assert.deepStrictEqual(rc.labels, ['race-puzzle']);
+assert.strictEqual(C.field(rc.body, 'Activer pour les courses'), 'gh-1 gh-2');
+assert.strictEqual(C.field(rc.body, 'Désactiver pour les courses'), 'seed-1 seed-2');
+assert.strictEqual(C.field(buildIssue({ kind: 'race', off: 'gh-3' }).body, 'Activer pour les courses'), '');
+assert(buildIssue({ kind: 'race' }).error);
+assert(buildIssue({ kind: 'race', on: 'gh-1 ###' }).error);
+var Race = require('../scripts/puzzle-race.js');
+var lst = [{ id: 'a' }, { id: 'b', race: false }, { id: 'c' }];
+var ar = Race.apply(lst, ['b', 'zz'], ['c', 'a']);
+assert.deepStrictEqual(lst, [{ id: 'a', race: false }, { id: 'b' }, { id: 'c', race: false }]);
+assert.deepStrictEqual(ar.changed.sort(), ['a', 'b', 'c']);
+assert.deepStrictEqual(ar.notFound, ['zz']);
+assert.deepStrictEqual(Race.apply(lst, [], ['a']).changed, [], 'déjà désactivé : aucun changement');
+
 // Point d'entrée HTTP, avec un faux GitHub.
 process.env.GITHUB_TOKEN = 'test';
 var sent = [];
@@ -113,6 +130,8 @@ var ORIGIN = 'https://turos14.github.io';
   sent.length = 1;
   r = await call('POST', ORIGIN, { kind: 'propose', fen: 'x', solution: 'f1f8' });
   assert.strictEqual(r.status, 400);
+  r = await call('POST', ORIGIN, { kind: 'race', off: 'gh-1' });   // réservé à l'admin
+  assert.strictEqual(r.status, 403); assert.strictEqual(sent.length, 1);
   r = await call('POST', ORIGIN, { kind: 'delete', ids: 'gh-1', website: 'spam' });   // champ piège
   assert(r.json.ok && sent.length === 1);
   for (var i = 0; i < 6; i++) r = await call('POST', ORIGIN, { kind: 'delete', ids: 'gh-1' }, '9.9.9.9');

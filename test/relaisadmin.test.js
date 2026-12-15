@@ -45,6 +45,13 @@ function fakeGithub(issues) {
       var lab = decodeURIComponent((/labels=([^&]+)/.exec(path) || [])[1] || '');
       return resp(200, issues.filter(function (i) { return i.state === 'open' && (!lab || i.labels.some(function (l) { return l.name === lab; })); }));
     }
+    if (opts.method === 'POST' && path === '/issues') {
+      if (f.failCreate) return resp(f.failCreate, { message: 'Bad credentials' });
+      var ni = { number: issues.length + 100, title: body.title, body: body.body, html_url: 'https://github.com/Turos14/chess/issues/' + (issues.length + 100), state: 'open', labels: [] };
+      issues.push(ni);
+      return resp(201, ni);
+    }
+    if (f.failComment && opts.method === 'POST' && /\/comments$/.test(path)) return resp(f.failComment, { message: 'non' });
     m = /^\/issues\/(\d+)(\/labels|\/comments)?$/.exec(path);
     var issue = m && issues.filter(function (i) { return i.number === +m[1]; })[0];
     if (!m || !issue) return resp(404, { message: 'Not Found' });
@@ -111,7 +118,9 @@ assert.strictEqual(adminLib.kindOf([], 'Bug dans la pendule'), null);
 ['propose', 'edit', 'delete'].forEach(function (k) {
   assert.ok(adminLib.approveComment(k).indexOf('<!-- admin-approve:' + k + ' -->') >= 0);
 });
-assert.deepStrictEqual(adminLib.queueLabels(), ['puzzle-pending', 'puzzle', 'edit-puzzle', 'delete-puzzle']);
+assert.deepStrictEqual(adminLib.queueLabels(), ['puzzle-pending', 'puzzle', 'edit-puzzle', 'delete-puzzle', 'race-puzzle']);
+assert.strictEqual(adminLib.kindOf([], '[Courses] 2 problèmes'), 'race');
+assert.strictEqual(adminLib.kindOf(['race-puzzle', 'race-approved']), null);
 var cr = adminLib.cleanReason('  ligne 1\n\n### titre @Turos14 #12\t' + new Array(400).join('x'));
 assert(cr.length <= 300 && !/\n/.test(cr) && cr.indexOf('@' + Z) >= 0 && cr.indexOf('###') < 0);
 
@@ -282,7 +291,7 @@ assert(cr.length <= 300 && !/\n/.test(cr) && cr.indexOf('@' + Z) >= 0 && cr.inde
   make([issue(13, ['puzzle-pending'], 'x')]);
   var root = await login();
   r = await run(h, req('me', 'GET', { cookie: root }));
-  assert.deepStrictEqual(r.json, { ok: true, user: 'admin', root: true, perms: ['mod', 'live', 'stats', 'log'] });
+  assert.deepStrictEqual(r.json, { ok: true, user: 'admin', root: true, perms: ['mod', 'edit', 'live', 'stats', 'log'] });
   r = await run(h, req('login', 'POST', { body: { user: ' Admin ', password: ENV.ADMIN_PASSWORD }, ip: '7.7.7.1' }));
   assert.strictEqual(r.status, 200); assert.strictEqual(r.json.user, 'admin');
   function save(c, b) { return run(h, req('user_save', 'POST', { cookie: c, body: b })); }
@@ -354,6 +363,42 @@ assert(cr.length <= 300 && !/\n/.test(cr) && cr.indexOf('@' + Z) >= 0 && cr.inde
   assert(!accounts.verifyPassword('x', { salt: 'a', hash: 'zz' }));
   assert.deepStrictEqual(accounts.cleanPerms(['log', 'mod', 'log', 'root']), ['mod', 'log']);
   assert(!accounts.validName('admin') && !accounts.validName('a') && accounts.validName('ab') && !accounts.validName('Ab'));
+
+  // Publication depuis l'éditeur (droit « edit ») : ticket créé, étiquettes ajoutées, approuvé aussitôt, journalisé.
+  make([]); cookie = await login();
+  var pub = function (body, ck) { return run(h, req('publish', 'POST', { cookie: ck || cookie, body: body })); };
+  r = await pub({ kind: 'propose', fen: '7k/6pp/8/8/8/8/8/5R1K w - - 0 1', solution: 'f1f8 (f1f7)', title: 'Couloir', author: 'Turos14', category: 'Mats, Couloir', difficulty: 'facile' });
+  assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+  assert.strictEqual(r.json.number, 100);
+  var posts = gh.calls.filter(function (c) { return c.method === 'POST'; }).map(function (c) { return c.path; });
+  assert.deepStrictEqual(posts, ['/issues', '/issues/100/labels', '/issues/100/comments']);
+  assert.ok(gh.calls[gh.calls.length - 1].body.body.indexOf('<!-- admin-approve:propose -->') >= 0);
+  assert.ok(gh.calls[0].body.body.indexOf('f1f8 (f1f7)') >= 0);
+  r = await pub({ kind: 'race', on: ['gh-1'], off: 'gh-2 seed-3' });
+  assert.strictEqual(r.status, 200);
+  var rb = gh.calls.filter(function (c) { return c.path === '/issues' && c.method === 'POST'; }).pop().body;
+  assert.ok(/^\[Courses\] 3 problèmes/.test(rb.title));
+  assert.ok(rb.body.indexOf('### Activer pour les courses\n\ngh-1') >= 0 && rb.body.indexOf('### Désactiver pour les courses\n\ngh-2 seed-3') >= 0);
+  assert.ok(gh.calls[gh.calls.length - 1].body.body.indexOf('<!-- admin-approve:race -->') >= 0);
+  assert.strictEqual((await pub({ kind: 'edit', id: 'gh-1', fen: '7k/6pp/8/8/8/8/8/5R1K w - - 0 1', solution: 'f1f8' })).status, 200);
+  assert.strictEqual((await pub({ kind: 'delete', ids: 'gh-1' })).status, 200);
+  assert.strictEqual((await pub({ kind: 'race' })).status, 400);
+  assert.strictEqual((await pub({ kind: 'propose', fen: 'x', solution: 'f1f8' })).status, 400);
+  assert.strictEqual((await pub({ kind: 'nimporte' })).status, 400);
+  var lg = (await run(h, req('log', 'GET', { cookie: cookie }))).json.entries;
+  assert.ok(lg.some(function (e) { return e.action === 'publish' && e.kind === 'race' && e.approved === true; }));
+  // Approbation refusée : ticket créé, erreur explicite avec son numéro
+  gh.fetch.failComment = 403;
+  r = await pub({ kind: 'delete', ids: 'gh-5' });
+  assert.strictEqual(r.status, 502); assert.ok(r.json.number > 0 && /Modération/.test(r.json.error));
+  gh.fetch.failComment = 0; gh.fetch.failCreate = 401;
+  assert.strictEqual((await pub({ kind: 'delete', ids: 'gh-5' })).status, 502);
+  gh.fetch.failCreate = 0;
+  // Compte sans le droit « edit » : refusé
+  await run(h, req('user_save', 'POST', { cookie: cookie, body: { create: true, name: 'modo9', password: 'mot-de-passe-modo9', perms: ['mod'] } }));
+  var lr9 = await run(h, req('login', 'POST', { body: { user: 'modo9', password: 'mot-de-passe-modo9' } }));
+  var ck9 = lr9.headers['Set-Cookie'].split(';')[0];
+  assert.strictEqual((await pub({ kind: 'delete', ids: 'gh-1' }, ck9)).status, 403);
 
   // GitHub injoignable : 502 propre.
   var err = console.error; console.error = function () {};

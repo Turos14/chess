@@ -1,0 +1,41 @@
+name: Problèmes pour les courses (via Issue)
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+  actions: write   # pour déclencher explicitement le déploiement Pages (voir scripts/puzzle-common.js)
+
+concurrency:
+  group: puzzle-intake
+  cancel-in-progress: false
+
+jobs:
+  race:
+    # Tickets « race-puzzle » créés par l'admin du relais (onglet Éditeur) : activer / désactiver des problèmes pour la
+    # course de problèmes. Le relais les approuve aussitôt par un commentaire à marqueur caché, accepté seulement s'il
+    # vient de Turos14 (propriétaire de la clé) ; l'étiquette « race-approved » posée à la main marche aussi.
+    if: >-
+      (github.event_name == 'issues' && github.event.label.name == 'race-approved' && contains(github.event.issue.labels.*.name, 'race-puzzle')) ||
+      (github.event_name == 'issue_comment' && !github.event.issue.pull_request && github.event.issue.state == 'open' &&
+       github.event.comment.user.login == 'Turos14' && github.event.comment.author_association == 'OWNER' &&
+       contains(github.event.comment.body, '<!-- admin-approve:race -->'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Active / désactive les problèmes pour les courses
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: node scripts/puzzle-race.js

@@ -9,7 +9,7 @@ var crypto = require('crypto');
 var ROOT = 'admin';
 var KEY = 'admin:users';
 // Droits, dans l'ordre d'affichage : un droit = un onglet de la page admin.
-var PERMS = ['mod', 'live', 'stats', 'log'];
+var PERMS = ['mod', 'edit', 'live', 'stats', 'log'];
 var NAME_RE = /^[a-z0-9][a-z0-9_.-]{1,31}$/;
 var PW_MIN = 10, PW_MAX = 200;
 

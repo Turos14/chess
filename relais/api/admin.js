@@ -1,5 +1,7 @@
 /* API de l'admin du relais : /api/admin?a=<action> (une seule fonction Vercel), appelée par la page /admin/.
- * Actions : login, logout, me, queue, approve, refuse, stats, log, live, users, user_save, user_delete (voir relais/README.md).
+ * Actions : login, logout, me, queue, approve, refuse, publish, stats, log, live, users, user_save, user_delete (voir relais/README.md).
+ * publish (droit « edit », onglet Éditeur) : crée le ticket d'un problème (nouveau, modifié, supprimé, ou courses) et
+ * l'approuve aussitôt (commentaire de Turos14) : publication sans passer par la file de modération.
  * Comptes (lib/accounts.js) : « admin » (ADMIN_PASSWORD) a tous les droits et gère seul les autres comptes ; chaque
  * autre compte n'a que les droits (onglets) qui lui ont été donnés, relus dans Redis à chaque requête. Même origine que la
  * page : pas d'en-têtes CORS. Session = cookie signé HttpOnly (lib/admin.js) ; tout POST exige l'en-tête
@@ -13,14 +15,15 @@ var limit = require('../lib/limit.js');
 var redis = require('../lib/redis.js');
 var stats = require('../lib/stats.js');
 var live = require('../lib/live.js');
+var ticket = require('../lib/ticket.js');
 
 var ACTIONS = {
   login: 'POST', logout: 'POST', me: 'GET', queue: 'GET', approve: 'POST', refuse: 'POST', stats: 'GET', log: 'GET', live: 'GET',
-  users: 'GET', user_save: 'POST', user_delete: 'POST'
+  users: 'GET', user_save: 'POST', user_delete: 'POST', publish: 'POST'
 };
 // Droit exigé par action ; ROOT = compte « admin » seulement ; absent = toute session valide.
 var ROOT = 'root';
-var NEED = { queue: 'mod', approve: 'mod', refuse: 'mod', stats: 'stats', log: 'log', live: 'live', users: ROOT, user_save: ROOT, user_delete: ROOT };
+var NEED = { publish: 'edit', queue: 'mod', approve: 'mod', refuse: 'mod', stats: 'stats', log: 'log', live: 'live', users: ROOT, user_save: ROOT, user_delete: ROOT };
 var DAY_MS = 24 * 60 * 60 * 1000, MAX_RANGE_DAYS = 400, LOG_MAX = 500, LOG_READ = 100, LIVE_MAX = 200;
 
 function create(deps) {
@@ -183,6 +186,32 @@ function create(deps) {
     return { issue: issue, kind: kind };
   }
 
+  // Éditeur de l'admin : ticket créé puis approuvé dans la foulée. Le ticket reste la trace (et le déclencheur) de la
+  // publication ; si l'approbation échoue, il attend dans la file de modération comme une demande ordinaire.
+  var PUBLISH_KINDS = ['propose', 'edit', 'delete', 'race'];
+  async function publish(d, by) {
+    if (PUBLISH_KINDS.indexOf(d.kind) < 0) return [400, { error: 'Type de publication inconnu.' }];
+    var is = ticket.buildIssue(d);
+    if (is.error) return [400, { error: is.error }];
+    var r = await gh('/issues', 'POST', { title: is.title, body: is.body, labels: is.labels });
+    if (!r.ok) {
+      var why = '';
+      try { why = (await r.json()).message || ''; } catch (e) { /* ignore */ }
+      return [502, { error: 'GitHub a refusé la création du ticket (HTTP ' + r.status + (why ? ' : ' + why : '') + ').' }];
+    }
+    var created = await r.json(), n = created.number;
+    // Étiquettes ignorées à la création avec une clé « fine-grained » : ajoutées ensuite (comme api/submit.js)
+    var have = (created.labels || []).map(function (l) { return l && l.name; });
+    var missing = is.labels.filter(function (l) { return have.indexOf(l) < 0; });
+    if (missing.length) {
+      try { await gh('/issues/' + n + '/labels', 'POST', { labels: missing }); } catch (e) { /* le titre suffit à la file */ }
+    }
+    var cr = await gh('/issues/' + n + '/comments', 'POST', { body: admin.approveComment(d.kind) });
+    await journal({ action: 'publish', by: by, number: n, kind: d.kind, approved: cr.ok });
+    if (!cr.ok) return [502, { error: 'Ticket n° ' + n + ' créé, mais GitHub a refusé l’approbation (HTTP ' + cr.status + ') : approuve-le dans l’onglet Modération.', number: n }];
+    return [200, { ok: true, number: n, url: created.html_url }];
+  }
+
   async function statsRange(q) {
     var today = stats.dayOf(now());
     var to = q.get('to') || today;
@@ -312,6 +341,7 @@ function create(deps) {
       // Les actions qui parlent à GitHub exigent le jeton du relais.
       if (!env.GITHUB_TOKEN) return send(res, 500, { error: 'Relais mal configuré (GITHUB_TOKEN manquant).' });
       if (action === 'queue') return send(res, 200, { ok: true, items: await queue() });
+      if (action === 'publish') { var pr = await publish(readBody(req), me.name); return send(res, pr[0], pr[1]); }
 
       var body = readBody(req);
       var p = await loadPending(body.number);

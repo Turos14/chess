@@ -32,6 +32,7 @@ var old = list[idx], p = read.puzzle;
 list[idx] = {
   id: old.id, fen: p.fen, solution: p.solution, variations: p.variations || undefined, title: p.title, author: old.author,
   category: p.category, difficulty: p.difficulty, description: p.description,
+  race: old.race,   // activé / désactivé pour les courses : inchangé par une modification
   addedAt: old.addedAt, editedAt: Date.now()
 };
 

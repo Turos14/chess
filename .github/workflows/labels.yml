@@ -28,3 +28,5 @@ jobs:
           gh label create delete-approved --force --color b60205 --description "Suppression approuvée dans l'admin (déclenche le bot)"
           gh label create edit-puzzle     --force --color 1d76db --description "Demande de modification d'un problème"
           gh label create edit-approved   --force --color 0052cc --description "Modification approuvée dans l'admin (déclenche le bot)"
+          gh label create race-puzzle     --force --color c5def5 --description "Problèmes activés / désactivés pour les courses (admin)"
+          gh label create race-approved   --force --color 5319e7 --description "Changement des courses approuvé (déclenche le bot)"
