@@ -102,6 +102,9 @@ Pas de build, pas de dépendances npm, pas de linter. Les tests sont de simples 
   Solution avec branches : `puzzletree.js` (pur, testé ; texte façon PGN `d1h5 g7g6 (g8f6 h5f7) h5f7`, aussi chargé par
   l'admin depuis le site). Dans `puzzles.json`, `solution` reste la ligne principale (compatibilité, course de problèmes
   incluse) et `variations` (facultatif) porte l'arbre complet ; toujours lire l'arbre via `PuzzleTree.fromPuzzle(p)`.
+  `race: false` (facultatif, absent = activé) retire un problème des courses (`RaceRoom.pool`) ; posé par
+  `scripts/puzzle-race.js` (tickets `race-puzzle`, admin seulement : refusés par `api/submit.js`), conservé par `puzzle-edit.js`.
+  Onglet **Éditeur** de l'admin (droit `edit`) : action `publish` du relais = ticket créé puis approuvé aussitôt.
 - **Relais (`relais/`)** : 2e projet, fonction Vercel qui crée les tickets à la place des visiteurs sans compte
   GitHub (`lib/ticket.js` produit le même corps de ticket que les templates — `test/relais.test.js` vérifie qu'il
   est relu par `puzzle-common.js`). Ses propositions portent `puzzle-pending` et ne sont publiées qu'à l'ajout de

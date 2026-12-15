@@ -22,6 +22,15 @@ existantes (`scripts/puzzle-*.js`) les traitent sans changement.
   invisible, pour qu'un ticket créé avec le jeton de Turos14 ne notifie ni ne référence personne.
   `scripts/puzzle-common.js` retire ces caractères à la lecture : `puzzles.json` reste propre.
 
+## Éditeur de l'admin et problèmes des courses
+
+Onglet **Éditeur** (droit `edit`) : éditeur de problèmes (pièces, solution avec branches, titre, auteur, catégories,
+difficulté, description) et liste des problèmes publiés (modifier, supprimer, activer / désactiver pour la course de
+problèmes). Tout passe par l'action `publish` : un ticket est créé **et approuvé tout de suite**, puis les Actions
+habituelles le revérifient et publient `puzzles.json`. Un problème désactivé pour les courses porte `race: false`
+(absent = activé) : ticket `race-puzzle` (`[Courses] …`), traité par `scripts/puzzle-race.js`
+(`.github/workflows/puzzle-race.yml`). `/api/submit` refuse ce type (`403`) : seul l'admin peut le demander.
+
 ## Mise en ligne (une seule fois)
 
 1. **Clé GitHub** — github.com → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** →
@@ -123,7 +132,7 @@ Variables d'environnement :
 **Comptes** (`lib/accounts.js`) : le compte `admin` (mot de passe `ADMIN_PASSWORD`) a tous les droits et est **le seul
 à pouvoir créer, modifier et supprimer les autres comptes** (onglet « Comptes »). Chaque autre compte a un identifiant
 (2 à 32 caractères `a-z 0-9 _ . -`), un mot de passe (10 caractères minimum, haché scrypt + sel, jamais renvoyé) et des
-droits, un par onglet : `mod` (Modération : file, approuver, refuser), `live` (En direct), `stats` (Statistiques),
+droits, un par onglet : `mod` (Modération : file, approuver, refuser), `edit` (Éditeur : publication directe), `live` (En direct), `stats` (Statistiques),
 `log` (Journal). Stockage : hash Redis `admin:users` (**Redis obligatoire** pour les comptes ; sans lui, seul `admin`
 existe). Les droits sont relus à chaque requête : une modification s'applique tout de suite ; un nouveau mot de passe ou
 une suppression invalide les sessions ouvertes du compte. Connexion avec un identifiant vide = `admin`. Le journal
@@ -143,6 +152,7 @@ soit celle du site (protection CSRF). Réponses JSON `{ ok: true, … }` ou `{ e
 | POST | `user_delete` | *admin seul* : `{ name }` supprime (`admin` ne se supprime pas) |
 | GET | `queue` | tickets ouverts en attente (`puzzle-pending` ou ancienne `puzzle`, `edit-puzzle`, `delete-puzzle` sans l'étiquette d'approbation, ou sans étiquette mais titré `[Problème]` / `[Modification]` / `[Suppression]`), découpés en champs ; les PR sont exclues |
 | POST | `approve` | `{ number }` : commente le ticket avec le marqueur caché `<!-- admin-approve:propose|edit|delete -->` ; les workflows des problèmes s'en déclenchent (événement `issue_comment`), seulement si le commentaire vient de Turos14 (`OWNER`). Pas d'étiquette : la clé fine-grained du relais ne peut pas en poser (GitHub les ignore). Les étiquettes `*-approved` posées à la main sur GitHub marchent toujours. |
+| POST | `publish` | *droit `edit`* : `{ kind: propose\|edit\|delete\|race, … }` (mêmes champs que `/api/submit` ; `race` : `{ on: [ids], off: [ids] }`) crée le ticket puis l'approuve aussitôt (commentaire à marqueur) : publication sans passer par la file. Réponse `{ number, url }` ; si l'approbation échoue, `502` avec `number` (le ticket attend dans la file). |
 | POST | `refuse` | `{ number, reason }` : commente « Refusé par la modération : … » puis ferme le ticket (non planifié) |
 | GET | `stats` | `from`, `to` (AAAA-MM-JJ, 400 jours maximum, défaut 30 derniers jours) : compteurs par jour |
 | GET | `live` | parties en direct : `{ now, games: [{ gid, m, var, sf?, teams?, mv, tc?, end?, rc?, startedAt, updatedAt }] }` (`rc` : courses de problèmes) (200 plus récentes ; en cours < 15 min, terminées < 1 h) |

@@ -54,9 +54,9 @@
   }
 
   // ---------- connexion ----------
-  var TABS = ['mod', 'live', 'stats', 'log', 'users'];
-  var PERM_LABEL = { mod: 'Modération', live: 'En direct', stats: 'Statistiques', log: 'Journal' };
-  var PERMS = ['mod', 'live', 'stats', 'log'];
+  var TABS = ['mod', 'edit', 'live', 'stats', 'log', 'users'];
+  var PERM_LABEL = { mod: 'Modération', edit: 'Éditeur', live: 'En direct', stats: 'Statistiques', log: 'Journal' };
+  var PERMS = ['mod', 'edit', 'live', 'stats', 'log'];
   var loaded = {};
   var me = null;   // { user, root, perms } renvoyé par login / me
 
@@ -141,6 +141,7 @@
       else if (name === 'live') { /* chargé par syncLive */ }
       else if (name === 'stats') setPreset(30);
       else if (name === 'users') loadUsers();
+      else if (name === 'edit') loadEditor();
       else loadLog();
     }
   }
@@ -150,7 +151,7 @@
   });
 
   // ---------- pièces et mini-échiquier ----------
-  var KIND_LABEL = { propose: 'Proposition', edit: 'Modification', 'delete': 'Suppression' };
+  var KIND_LABEL = { propose: 'Proposition', edit: 'Modification', 'delete': 'Suppression', race: 'Courses' };
 
   function parseSolution(fen, raw) {
     // Retourne { ok, fens:[…], sans:[…], last:[from,to] par coup } ou { ok:false, text }. Solution avec branches
@@ -664,7 +665,7 @@
 
   // ---------- journal ----------
   var ACT = {
-    approve: 'Approbation', refuse: 'Refus', login: 'Connexion', login_fail: 'Connexion échouée', live_view: 'Consultation du direct',
+    approve: 'Approbation', refuse: 'Refus', publish: 'Publication directe', login: 'Connexion', login_fail: 'Connexion échouée', live_view: 'Consultation du direct',
     user_create: 'Compte créé', user_update: 'Compte modifié', user_delete: 'Compte supprimé'
   };
   function permText(list) {
@@ -1184,6 +1185,377 @@
     $('liveError').textContent = '';
     var e = $('liveEmpty'); if (e) e.classList.add('hidden');
   }
+
+  // ---------- éditeur de problèmes (droit « edit ») ----------
+  // Même principe que l'éditeur de l'appli (public/js/puzzles.js) : 1) placer les pièces, 2) jouer la solution, avec
+  // branches et sous-branches (public/js/puzzletree.js, chargé depuis le site). « Publier » envoie au relais (action
+  // publish) qui crée le ticket et l'approuve aussitôt : publication par les Actions GitHub sans passer par la file.
+  // La liste des problèmes publiés permet de les modifier, supprimer, et activer / désactiver pour les courses.
+  var PALETTE = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
+  var DIFFS = [['', 'Non précisé'], ['facile', 'Facile'], ['moyen', 'Moyen'], ['difficile', 'Difficile']];
+  var ed = null, edList = null, raceChanges = {}, edSearch = '';
+
+  function edReady() { return !!(window.Chess && window.PuzzleTree && window.Chess.boardToFen); }
+  function edEmpty() { var b = []; for (var i = 0; i < 64; i++) b.push(null); return b; }
+  function edNew() {
+    ed = { phase: 1, board: window.Chess.parseFen(window.Chess.START).board.slice(), turn: 'w', tool: null, fen: null,
+      tree: window.PuzzleTree.fromLine([]), path: [], game: null, sel: -1, promo: null, editing: null, diff: '' };
+    $('edTitle').value = ''; $('edCats').value = ''; $('edDesc').value = ''; $('edReason').value = '';
+    $('edAuthor').value = localStorage.getItem('edAuthor') || 'Turos14';
+    $('edError').textContent = '';
+    edRender();
+  }
+  function edCur() { return ed.path.length ? ed.path[ed.path.length - 1] : ed.tree; }
+  function edParent() { return ed.path.length > 1 ? ed.path[ed.path.length - 2] : ed.tree; }
+  function edGoTo(path) {
+    var g = new window.Chess.Game(ed.fen), ok = [];
+    for (var i = 0; i < path.length; i++) {
+      var u = window.PuzzleTree.split(path[i].m);
+      if (!g.move(u.from, u.to, u.promo)) break;
+      ok.push(path[i]);
+    }
+    ed.game = g; ed.path = ok; ed.sel = -1; ed.promo = null;
+  }
+
+  function edLoad(p) {
+    edNew();
+    var pos;
+    try { pos = window.Chess.parseFen(p.fen); new window.Chess.Game(p.fen); } catch (e) { flash('Problème illisible : ' + p.id, false); return; }
+    ed.editing = p;
+    ed.board = pos.board.slice(); ed.turn = pos.turn; ed.fen = p.fen; ed.phase = 2;
+    ed.tree = window.PuzzleTree.clone(window.PuzzleTree.fromPuzzle(p));
+    var path = [], n = ed.tree;
+    while (n.c.length) { n = n.c[0]; path.push(n); }
+    edGoTo(path);
+    $('edTitle').value = p.title || '';
+    $('edAuthor').value = p.author || '';
+    $('edCats').value = (Array.isArray(p.category) ? p.category : p.category ? [p.category] : []).join(', ');
+    $('edDesc').value = p.description || '';
+    ed.diff = p.difficulty || '';
+    edRender();
+    $('tab-edit').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function edSquare(i) {
+    if (!ed) return;
+    if (ed.phase === 1) {
+      if (!ed.tool) { flash('Choisis d’abord une pièce (ou ✕) dans la palette.', false); return; }
+      ed.board[i] = ed.tool === 'x' ? null : ed.tool;
+      edRender();
+      return;
+    }
+    if (ed.promo) return;
+    var g = ed.game, b = g.board(), turn = g.turn();
+    if (ed.sel >= 0) {
+      var t = g.targets(ed.sel);
+      for (var k = 0; k < t.length; k++) if (t[k].to === i) {
+        if (t[k].promo) { ed.promo = { from: ed.sel, to: i }; ed.sel = -1; edRender(); return; }
+        edPlay(ed.sel, i, null);
+        return;
+      }
+    }
+    ed.sel = b[i] && b[i].charAt(0) === turn && i !== ed.sel ? i : -1;
+    edRender();
+  }
+  // Coup joué : suit la branche existante si c'est le même coup, sinon crée une branche (ou sous-branche)
+  function edPlay(from, to, promo) {
+    var rec = ed.game.move(from, to, promo);
+    ed.sel = -1; ed.promo = null;
+    if (!rec) { edRender(); return; }
+    var parent = edCur(), before = parent.c.length;
+    ed.path.push(window.PuzzleTree.child(parent, rec.from + rec.to + (rec.promo || '')));
+    if (before && parent.c.length > before) flash('Nouvelle branche créée.', true);
+    edRender();
+  }
+
+  function edToMoves() {
+    var w = 0, bk = 0;
+    ed.board.forEach(function (p) { if (p === 'wK') w++; else if (p === 'bK') bk++; });
+    if (w !== 1 || bk !== 1) { $('edError').textContent = 'Il faut exactement un roi blanc et un roi noir.'; return; }
+    var fen = window.Chess.boardToFen(ed.board, ed.turn), g;
+    try { g = new window.Chess.Game(fen); } catch (e) { $('edError').textContent = 'Position invalide : ' + e.message; return; }
+    if (!g.legalMoves().length) { $('edError').textContent = 'Aucun coup légal dans cette position.'; return; }
+    $('edError').textContent = '';
+    ed.fen = fen; ed.game = g; ed.tree = window.PuzzleTree.fromLine([]); ed.path = []; ed.sel = -1; ed.phase = 2;
+    edRender();
+  }
+
+  function edLoadFen() {
+    var fen = $('edFen').value.trim();
+    if (!fen) return;
+    try { var pos = window.Chess.parseFen(fen); new window.Chess.Game(fen); ed.board = pos.board.slice(); ed.turn = pos.turn; }
+    catch (e) { $('edError').textContent = 'FEN invalide : ' + e.message; return; }
+    $('edError').textContent = '';
+    edRender();
+  }
+
+  // Arbre de coups en notation, branches entre parenthèses, coups cliquables
+  function edTree(box) {
+    clear(box);
+    if (!ed.tree.c.length) { box.appendChild(el('span', 'hint', 'Aucun coup joué pour l’instant.')); return; }
+    var g = new window.Chess.Game(ed.fen), fp = ed.fen.split(' '), st = fp[1] === 'b' ? 'b' : 'w', full = parseInt(fp[5], 10) || 1;
+    var cur = ed.path.length ? edCur() : null, T = window.PuzzleTree;
+    function label(ply, force) {
+      var white = (st === 'w') === (ply % 2 === 0), num = full + Math.floor((ply + (st === 'b' ? 1 : 0)) / 2);
+      return white ? num + '.' : (force ? num + '…' : '');
+    }
+    function mv(n, path, ply, force) {
+      var u = T.split(n.m), rec = g.move(u.from, u.to, u.promo), lb = label(ply, force);
+      if (lb) box.appendChild(el('span', 'mn', lb));
+      var b = el('button', 'mv' + (n === cur ? ' now' : ''), rec ? rec.san : n.m);
+      b.type = 'button';
+      var p2 = path.concat([n]);
+      b.addEventListener('click', function () { edGoTo(p2); edRender(); });
+      box.appendChild(b);
+      return !!rec;
+    }
+    function line(n, path, ply, force) {
+      if (!n.c.length) return;
+      var main = n.c[0], ok = mv(main, path, ply, force), u = T.split(main.m);
+      for (var i = 1; i < n.c.length; i++) {
+        if (ok) g.undo();
+        box.appendChild(el('span', 'par', '('));
+        var ok2 = mv(n.c[i], path, ply, true);
+        line(n.c[i], path.concat([n.c[i]]), ply + 1, false);
+        if (ok2) g.undo();
+        box.appendChild(el('span', 'par', ')'));
+        ok = !!g.move(u.from, u.to, u.promo);
+      }
+      line(main, path.concat([main]), ply + 1, n.c.length > 1);
+      if (ok) g.undo();
+    }
+    line(ed.tree, [], 0, true);
+  }
+
+  function edDraw() {
+    var box = $('edBoard'), board, last = null, targets = [], check = -1;
+    clear(box);
+    if (ed.phase === 1) board = ed.board;
+    else {
+      var g = ed.game, lm = g.lastMove();
+      board = g.board();
+      if (lm) last = [window.Chess.sqIndex(lm.from), window.Chess.sqIndex(lm.to)];
+      if (ed.sel >= 0) targets = g.targets(ed.sel).map(function (t) { return t.to; });
+      if (lm && /[+#]$/.test(lm.san)) for (var s = 0; s < 64; s++) if (board[s] === g.turn() + 'K') check = s;
+    }
+    for (var i = 0; i < 64; i++) {
+      var sq = el('div', 'sq ' + (((i >> 3) + (i & 7)) % 2 ? 'd' : 'l') + (last && (last[0] === i || last[1] === i) ? ' hl' : '') +
+        (i === ed.sel ? ' sel' : '') + (targets.indexOf(i) >= 0 ? ' tg' : '') + (i === check ? ' chk' : ''));
+      sq.setAttribute('data-i', i);
+      if (board[i]) {
+        var img = document.createElement('img');
+        img.src = SITE + 'pieces/' + board[i] + '.svg';
+        img.alt = board[i]; img.draggable = false;
+        sq.appendChild(img);
+      }
+      box.appendChild(sq);
+    }
+  }
+
+  function edRender() {
+    if (!ed) return;
+    $('edHead').textContent = ed.editing ? 'Modifier « ' + (ed.editing.title || ed.editing.id) + ' » (' + ed.editing.id + ')' : 'Nouveau problème';
+    $('edReasonRow').classList.toggle('hidden', !ed.editing);
+    $('edPhase1').classList.toggle('hidden', ed.phase !== 1);
+    $('edPhase2').classList.toggle('hidden', ed.phase !== 2);
+    edDraw();
+    if (ed.phase === 1) {
+      var pal = $('edPalette');
+      clear(pal);
+      PALETTE.concat(['x']).forEach(function (code) {
+        var b = el('button', 'pal' + (ed.tool === code ? ' on' : ''));
+        b.type = 'button';
+        if (code === 'x') b.textContent = '✕';
+        else { var im = document.createElement('img'); im.src = SITE + 'pieces/' + code + '.svg'; im.alt = code; b.appendChild(im); }
+        b.addEventListener('click', function () { ed.tool = code; edRender(); });
+        pal.appendChild(b);
+      });
+      var trn = $('edTurn');
+      clear(trn);
+      [['w', 'Trait aux Blancs'], ['b', 'Trait aux Noirs']].forEach(function (o) {
+        var b = el('button', 'chip' + (ed.turn === o[0] ? ' on' : ''), o[1]);
+        b.type = 'button';
+        b.addEventListener('click', function () { ed.turn = o[0]; edRender(); });
+        trn.appendChild(b);
+      });
+      try { $('edFen').value = window.Chess.boardToFen(ed.board, ed.turn); } catch (e) { /* position incomplète */ }
+    } else {
+      $('edToMove').textContent = 'Trait aux ' + (ed.game.turn() === 'w' ? 'Blancs' : 'Noirs') + '.';
+      edTree($('edTreeBox'));
+      var n = ed.path.length ? edCur() : null;
+      $('edBack').disabled = !n; $('edDel').disabled = !n;
+      $('edPromote').disabled = !n || edParent().c.indexOf(n) <= 0;
+      var pr = $('edPromo');
+      clear(pr);
+      pr.classList.toggle('hidden', !ed.promo);
+      if (ed.promo) {
+        pr.appendChild(el('span', 'hint', 'Promotion : '));
+        [['q', 'Dame'], ['r', 'Tour'], ['b', 'Fou'], ['n', 'Cavalier']].forEach(function (o) {
+          var b = el('button', 'btn', o[1]);
+          b.type = 'button';
+          b.addEventListener('click', function () { edPlay(ed.promo.from, ed.promo.to, o[0]); });
+          pr.appendChild(b);
+        });
+      }
+    }
+    // Catégories existantes : plusieurs au choix, le champ texte garde la liste et sert aux nouvelles
+    var cb = $('edCatChips'), chosen = edCatList().map(function (c) { return c.toLowerCase(); });
+    clear(cb);
+    edCategories().forEach(function (c) {
+      var b = el('button', 'chip' + (chosen.indexOf(c.toLowerCase()) >= 0 ? ' on' : ''), c);
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        var l = edCatList(), k = c.toLowerCase(), kept = l.filter(function (x) { return x.toLowerCase() !== k; });
+        if (kept.length === l.length) kept.push(c);
+        $('edCats').value = kept.join(', ');
+        edRender();
+      });
+      cb.appendChild(b);
+    });
+    var dd = $('edDiff');
+    clear(dd);
+    DIFFS.forEach(function (o) {
+      var b = el('button', 'chip' + (ed.diff === o[0] ? ' on' : ''), o[1]);
+      b.type = 'button';
+      b.addEventListener('click', function () { ed.diff = o[0]; edRender(); });
+      dd.appendChild(b);
+    });
+    $('edPublish').disabled = ed.phase !== 2 || !ed.tree.c.length;
+  }
+  function edCatList() { return $('edCats').value.split(',').map(function (c) { return c.trim(); }).filter(Boolean); }
+  function edCategories() {
+    var seen = {}, out = [];
+    (edList || []).forEach(function (p) {
+      (Array.isArray(p.category) ? p.category : p.category ? [p.category] : []).forEach(function (c) {
+        c = String(c).trim();
+        if (c && !seen[c.toLowerCase()]) { seen[c.toLowerCase()] = true; out.push(c); }
+      });
+    });
+    return out.sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+  }
+
+  function edPublish() {
+    var T = window.PuzzleTree, err = T.validate(ed.fen, ed.tree, window.Chess);
+    if (err) { $('edError').textContent = err; return; }
+    if ($('edDesc').value.length > 1000) { $('edError').textContent = 'Description trop longue (1000 caractères maximum).'; return; }
+    var d = { kind: ed.editing ? 'edit' : 'propose', fen: ed.fen, solution: T.toText(ed.tree), title: $('edTitle').value.trim(),
+      category: edCatList().join(', '), difficulty: ed.diff, description: $('edDesc').value.trim() };
+    if (ed.editing) { d.id = ed.editing.id; d.reason = $('edReason').value.trim(); }
+    else { d.author = $('edAuthor').value.trim(); localStorage.setItem('edAuthor', d.author); }
+    $('edError').textContent = '';
+    edSend(d, $('edPublish'), function (r) {
+      flash((ed.editing ? 'Modification publiée' : 'Problème publié') + ' (ticket n° ' + r.number + ') : visible sur le site dans quelques minutes.', true);
+      edNew();
+    });
+  }
+
+  function edSend(d, btn, done) {
+    if (btn) btn.disabled = true;
+    api('publish', { body: d }).then(done).catch(function (e) {
+      if (e.status !== 401) flash('Publication impossible : ' + e.message, false);
+    }).then(function () { if (btn) btn.disabled = false; if (ed) edRender(); });
+  }
+
+  // --- problèmes publiés : modifier, supprimer, activer / désactiver pour les courses ---
+  function edRenderList() {
+    var box = $('edList');
+    clear(box);
+    if (!edList) { box.appendChild(el('p', 'warn', 'Liste publiée indisponible.')); return; }
+    var words = edSearch.toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
+    edList.forEach(function (p) {
+      var cats = Array.isArray(p.category) ? p.category : p.category ? [p.category] : [];
+      var hay = [p.id, p.title, p.author, p.difficulty, p.description].concat(cats).join(' ').toLowerCase();
+      if (words.some(function (w) { return hay.indexOf(w) < 0; })) return;
+      shown++;
+      var on = raceChanges.hasOwnProperty(p.id) ? raceChanges[p.id] : p.race !== false;
+      var row = el('div', 'pz-row' + (raceChanges.hasOwnProperty(p.id) ? ' changed' : ''));
+      var main = el('div', 'pz-main');
+      main.appendChild(el('div', 'pz-t', p.title || '(sans titre)'));
+      main.appendChild(el('div', 'hint', [p.id, p.author ? 'par ' + p.author : '', cats.join(', '), p.difficulty || '', p.variations ? 'branches' : '']
+        .filter(Boolean).join(' · ')));
+      row.appendChild(main);
+      var lab = el('label', 'perm pz-race');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = on;
+      cb.addEventListener('change', function () {
+        if (cb.checked === (p.race !== false)) delete raceChanges[p.id]; else raceChanges[p.id] = cb.checked;
+        edRenderList();
+      });
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(' Courses'));
+      row.appendChild(lab);
+      var bm = el('button', 'btn', 'Modifier'); bm.type = 'button';
+      bm.addEventListener('click', function () { edLoad(p); });
+      var bd = el('button', 'btn danger', 'Supprimer'); bd.type = 'button';
+      bd.addEventListener('click', function () {
+        if (!window.confirm('Supprimer « ' + (p.title || p.id) + ' » (' + p.id + ') ? La suppression est publiée tout de suite.')) return;
+        edSend({ kind: 'delete', ids: p.id, title: p.title || '', reason: 'Supprimé depuis l’éditeur de l’admin' }, bd, function (r) {
+          flash('Suppression publiée (ticket n° ' + r.number + ').', true);
+        });
+      });
+      row.appendChild(bm); row.appendChild(bd);
+      box.appendChild(row);
+    });
+    if (!shown) box.appendChild(el('p', 'empty', 'Aucun problème ne correspond.'));
+    var n = Object.keys(raceChanges).length;
+    $('edRaceSave').textContent = 'Enregistrer les courses' + (n ? ' (' + n + ' changement' + (n > 1 ? 's' : '') + ')' : '');
+    $('edRaceSave').disabled = !n;
+    $('edRaceCancel').classList.toggle('hidden', !n);
+    var off = edList.filter(function (p) { return p.race === false; }).length;
+    $('edRaceInfo').textContent = (edList.length - off) + ' problème' + (edList.length - off > 1 ? 's' : '') + ' sur ' + edList.length + ' dans les courses.';
+  }
+
+  function edLoadList(force) {
+    if (force) puzzlesPromise = null;
+    $('edList').textContent = 'Chargement…';
+    getPuzzles().then(function (list) { edList = list; edRenderList(); if (ed) edRender(); });
+  }
+
+  function loadEditor() {
+    if (!edReady()) { $('edError').textContent = 'Éditeur indisponible : chess.js / puzzletree.js non chargés depuis le site.'; return; }
+    if (!ed) edNew();
+    edLoadList(false);
+  }
+
+  $('edBoard').addEventListener('click', function (ev) {
+    var t = ev.target.closest ? ev.target.closest('[data-i]') : null;
+    if (t) edSquare(parseInt(t.getAttribute('data-i'), 10));
+  });
+  $('edStart').addEventListener('click', function () { ed.board = window.Chess.parseFen(window.Chess.START).board.slice(); ed.turn = 'w'; edRender(); });
+  $('edClear').addEventListener('click', function () { ed.board = edEmpty(); edRender(); });
+  $('edFenLoad').addEventListener('click', edLoadFen);
+  $('edNext').addEventListener('click', edToMoves);
+  $('edPos').addEventListener('click', function () {
+    if (ed.tree.c.length && !window.confirm('Revenir à la position ? Les coups joués seront perdus.')) return;
+    ed.phase = 1; ed.fen = null; ed.tree = window.PuzzleTree.fromLine([]); ed.path = []; edRender();
+  });
+  $('edBack').addEventListener('click', function () { if (ed.path.length) { edGoTo(ed.path.slice(0, -1)); edRender(); } });
+  $('edDel').addEventListener('click', function () {
+    var n = edCur(), parent = edParent();
+    if (n.c.length && !window.confirm('Supprimer ce coup et tout ce qui le suit ?')) return;
+    parent.c.splice(parent.c.indexOf(n), 1);
+    edGoTo(ed.path.slice(0, -1)); edRender();
+  });
+  $('edPromote').addEventListener('click', function () {
+    var n = edCur(), parent = edParent(), i = parent.c.indexOf(n);
+    if (i > 0) { parent.c.splice(i, 1); parent.c.unshift(n); edRender(); }
+  });
+  $('edCats').addEventListener('input', function () { edRender(); });
+  $('edPublish').addEventListener('click', edPublish);
+  $('edReset').addEventListener('click', function () { if (!ed || !ed.tree.c.length || window.confirm('Abandonner ce problème ?')) edNew(); });
+  $('edSearch').addEventListener('input', function () { edSearch = this.value; edRenderList(); });
+  $('edReload').addEventListener('click', function () { edLoadList(true); });
+  $('edRaceCancel').addEventListener('click', function () { raceChanges = {}; edRenderList(); });
+  $('edRaceSave').addEventListener('click', function () {
+    var on = [], off = [];
+    Object.keys(raceChanges).forEach(function (id) { (raceChanges[id] ? on : off).push(id); });
+    edSend({ kind: 'race', on: on, off: off }, $('edRaceSave'), function (r) {
+      flash('Courses mises à jour (ticket n° ' + r.number + ') : effectif sur le site dans quelques minutes.', true);
+      // Affichage optimiste en attendant la republication de la liste
+      (edList || []).forEach(function (p) { if (raceChanges.hasOwnProperty(p.id)) { if (raceChanges[p.id]) delete p.race; else p.race = false; } });
+      raceChanges = {};
+      edRenderList();
+    });
+  });
 
   // ---------- démarrage ----------
   api('me').then(showApp).catch(function (e) {

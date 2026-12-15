@@ -35,6 +35,7 @@
     <h1>Administration</h1>
     <nav class="tabs" id="tabs">
       <button type="button" class="tab on" data-tab="mod">Modération <span class="badge" id="modBadge"></span></button>
+      <button type="button" class="tab" data-tab="edit">Éditeur</button>
       <button type="button" class="tab" data-tab="live">En direct <span class="badge" id="liveBadge"></span></button>
       <button type="button" class="tab" data-tab="stats">Statistiques</button>
       <button type="button" class="tab" data-tab="log">Journal</button>
@@ -51,6 +52,58 @@
       <p class="hint note">Approuver pose l’étiquette ; la publication est faite par les Actions GitHub quelques minutes après.</p>
       <div class="row"><button type="button" class="btn" id="reloadQueue">Actualiser</button></div>
       <div id="queue"></div>
+    </div>
+
+    <div id="tab-edit" class="pane hidden">
+      <p class="hint note">Publication directe : « Publier » crée le ticket et l’approuve aussitôt ; les Actions GitHub revérifient
+        le problème et le publient en quelques minutes. Si une publication n’aboutit pas, son ticket reste dans « Modération ».</p>
+      <div class="card ed">
+        <h2 id="edHead">Nouveau problème</h2>
+        <div class="ed-body">
+          <div class="ed-left"><div id="edBoard" class="board ed-board"></div></div>
+          <div class="ed-right">
+            <div id="edPhase1">
+              <h3 class="ed-h">1. Place les pièces</h3>
+              <div id="edPalette" class="ed-palette"></div>
+              <div id="edTurn" class="chips"></div>
+              <div class="ed-btns"><button type="button" class="btn" id="edStart">Position de départ</button><button type="button" class="btn" id="edClear">Vider</button></div>
+              <div class="ed-fen"><input id="edFen" class="mono" placeholder="FEN" autocomplete="off" spellcheck="false"><button type="button" class="btn" id="edFenLoad">Charger</button></div>
+              <button type="button" class="btn primary" id="edNext">Suivant : jouer la solution</button>
+            </div>
+            <div id="edPhase2" class="hidden">
+              <h3 class="ed-h">2. Joue la solution</h3>
+              <p class="hint"><span id="edToMove"></span> Pour une branche : reviens à un coup (touche-le ou « ‹ Précédent ») et joue
+                un autre coup. Au trait du joueur : autres bonnes réponses ; au trait de l’adversaire : autres défenses (une au hasard).</p>
+              <div id="edPromo" class="ed-btns hidden"></div>
+              <div id="edTreeBox" class="ed-tree"></div>
+              <div class="ed-btns">
+                <button type="button" class="btn" id="edPos">‹ Position</button><button type="button" class="btn" id="edBack">‹ Précédent</button>
+                <button type="button" class="btn" id="edPromote">Branche principale</button><button type="button" class="btn danger" id="edDel">Supprimer ce coup</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ed-meta">
+          <label>Titre <input id="edTitle" maxlength="80" autocomplete="off"></label>
+          <label>Auteur <input id="edAuthor" maxlength="30" autocomplete="off"></label>
+          <div class="ed-wide"><span class="hint">Catégories : touche une ou plusieurs catégories existantes, ou écris-en de nouvelles (séparées par des virgules).</span>
+            <div id="edCatChips" class="chips"></div><input id="edCats" maxlength="120" autocomplete="off" placeholder="Catégories"></div>
+          <div class="ed-wide"><span class="hint">Difficulté</span><div id="edDiff" class="chips"></div></div>
+          <label class="ed-wide">Description <textarea id="edDesc" rows="3" maxlength="1000"></textarea></label>
+          <label class="ed-wide" id="edReasonRow">Raison de la modification (facultatif) <input id="edReason" maxlength="300" autocomplete="off"></label>
+        </div>
+        <p id="edError" class="error" role="alert"></p>
+        <div class="ed-btns"><button type="button" class="btn primary" id="edPublish">Publier</button><button type="button" class="btn ghost" id="edReset">Nouveau problème</button></div>
+      </div>
+      <h2 class="sec-title">Problèmes publiés</h2>
+      <p class="hint" id="edRaceInfo"></p>
+      <div class="ed-listbar">
+        <input id="edSearch" type="search" placeholder="Rechercher (titre, id, catégorie…)" autocomplete="off">
+        <button type="button" class="btn" id="edReload">Actualiser</button>
+        <button type="button" class="btn primary" id="edRaceSave" disabled>Enregistrer les courses</button>
+        <button type="button" class="btn ghost hidden" id="edRaceCancel">Annuler</button>
+      </div>
+      <div id="edList"></div>
     </div>
 
     <div id="tab-live" class="pane hidden">

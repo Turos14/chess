@@ -167,6 +167,7 @@
     { id: 'race', title: 'Course de problèmes', blocks: [
       ['ul', [
         'Course privée en ligne : le créateur choisit les catégories et les difficultés (plusieurs possibles pour chacune, aucune = toutes) et la durée, puis donne le code de 5 caractères aux autres joueurs (12 au plus).',
+        'Les problèmes viennent de la liste publique ; l’administrateur peut en retirer certains des courses.',
         'Tout le monde reçoit la même suite de problèmes, mélangée à chaque manche. Le créateur lance la course quand tout le monde est là ; après un compte à rebours de 3 secondes, chacun avance à son rythme.',
         'Un problème résolu rapporte 1 point. Un mauvais coup, ou « Passer », fait perdre le problème et passe au suivant. Au dernier coup d’un problème, tout coup qui fait mat est accepté.',
         'Classement : le plus de points ; à égalité, celui qui a atteint ce score le premier, puis le moins de problèmes ratés.',

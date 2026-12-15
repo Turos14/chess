@@ -271,7 +271,9 @@ propositions / modifications / suppressions envoyées depuis l'appli (sans compt
 (même format, mêmes Actions), puis sert l'**appli admin** de modération (`/admin/`) où chaque demande est approuvée
 ou refusée. Les fenêtres « Proposer », « Modif. » et « Suppr. » n'ont plus que **« Envoyer »** : il n'y a plus de
 ticket GitHub ouvert depuis l'appli. Si le relais ne répond pas, l'appli affiche l'erreur et propose de réessayer
-plus tard. Mise en ligne et fonctionnement : voir [`relais/README.md`](relais/README.md).
+plus tard. L'admin a aussi un onglet **Éditeur** : créer, modifier ou supprimer un problème avec **publication directe**
+(sans passer par la file de modération), et **activer / désactiver chaque problème pour les courses** (tous activés par
+défaut ; `race: false` dans `puzzles.json`). Mise en ligne et fonctionnement : voir [`relais/README.md`](relais/README.md).
 
 ## Pièces
 
