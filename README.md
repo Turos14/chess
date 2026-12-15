@@ -83,7 +83,10 @@ Application web en JS / CSS / HTML (sans framework, code ES5 pour les anciens iO
   « résolu » local (coche ✓). Bouton **« Proposer un problème »** : un **éditeur visuel** en deux étapes — 1) place
   les pièces sur l'échiquier (palette, position de départ ou échiquier vide, trait à qui), 2) joue directement sur
   l'échiquier le ou les coups de la solution (un seul pour un mat en 1, plusieurs en alternant avec les réponses de
-  l'adversaire pour une combinaison plus longue) — puis **« Envoyer »** transmet la proposition au relais, sans
+  l'adversaire pour une combinaison plus longue), avec **branches et sous-branches** possibles : revenir à un coup et en
+  jouer un autre crée une branche — au trait du joueur ce sont d'autres bonnes réponses, au trait de l'adversaire
+  d'autres défenses (l'appli en joue une au hasard). Format texte façon PGN : `d1h5 g7g6 (g8f6 h5f7) h5f7` ; dans
+  `puzzles.json`, `solution` garde la ligne principale et `variations` l'arbre complet — puis **« Envoyer »** transmet la proposition au relais, sans
   aucun compte (un lien permet aussi de saisir directement une FEN/solution en texte). Elle est **validée par la
   modération dans l'appli admin**, puis une Action GitHub la revérifie avec le même moteur d'échecs que le site et
   l'ajoute automatiquement à la liste publique. Voir « Comment marche l'ajout de problèmes » ci-dessous. Bouton
@@ -307,6 +310,7 @@ public/js/eloview.js écran « Classement » et stockage du classement (navigate
 public/js/net.js     réseau pair-à-pair, bascule d'hôte
 public/js/memo.js    aide-mémoire : mise en forme, recherche des enchaînements (module pur, testable sous Node)
 public/js/memoview.js écran « Aide-mémoire » et son stockage local (navigateur)
+public/js/puzzletree.js arbre de solution des problèmes (branches, format texte, validation), testable sous Node
 public/js/puzzles.js écran « Problèmes » (liste publique, résolution, proposition via le relais)
 public/js/raceroom.js course de problèmes côté hôte (arbitre, filtres catégories / difficultés), testable sous Node
 public/js/race.js    écrans de la course de problèmes (création / rejoindre, course, classement)

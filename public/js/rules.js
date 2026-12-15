@@ -159,6 +159,7 @@
     { id: 'puzzles', title: 'Problèmes', blocks: [
       ['ul', [
         'Trouve la suite de coups demandée (souvent un mat en quelques coups) ; le premier mauvais coup est signalé. Les problèmes résolus sont retenus sur l’appareil.',
+        'Un problème peut avoir plusieurs branches : à ton tour, chaque branche prévue est une bonne réponse ; au tour de l’adversaire, l’appli joue une de ses défenses prévues, au hasard. Toutes les suites s’affichent une fois le problème résolu.',
         'Chacun peut proposer, modifier ou demander la suppression d’un problème. La position et la solution sont revérifiées automatiquement, puis validées à la main avant publication pour tous.',
         'Pas de contenu offensant dans le titre ou la description ; la solution doit être unique et correcte ; cite l’auteur ou la source si le problème vient d’ailleurs.'
       ]]

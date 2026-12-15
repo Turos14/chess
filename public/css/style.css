@@ -130,6 +130,9 @@ textarea.pgn { width: 100%; height: 200px; background: #14161a; color: #eee; fon
 #pz-search { margin: 8px 0 4px; }
 .pz-desc { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #2a2d35; white-space: pre-wrap; word-wrap: break-word; line-height: 1.4; }
 .pz-desc-in { margin: 4px 0; resize: vertical; font-family: inherit; }
+.pz-tree { background: #23262d; padding: 8px; border-radius: 10px; line-height: 2; margin: 6px 0; max-height: 220px; overflow-y: auto; -webkit-overflow-scrolling: touch; font-size: 14px; }
+.pz-tree .mv { white-space: nowrap; }
+.pz-tree .mpar { color: #8f97a6; }
 
 /* Pendule */
 .pzone { position: absolute; left: 0; right: 0; cursor: pointer; overflow: hidden; }

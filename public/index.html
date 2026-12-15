@@ -16,11 +16,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1b1d22">
 <meta name="format-detection" content="telephone=no">
-<link rel="manifest" href="manifest.json?v=42">
-<link rel="apple-touch-icon" href="icons/icon-180.png?v=42">
-<link rel="icon" href="icons/icon-192.png?v=42">
-<link rel="stylesheet" href="css/style.css?v=42">
-<link rel="stylesheet" href="css/pieces.css?v=42">
+<link rel="manifest" href="manifest.json?v=43">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=43">
+<link rel="icon" href="icons/icon-192.png?v=43">
+<link rel="stylesheet" href="css/style.css?v=43">
+<link rel="stylesheet" href="css/pieces.css?v=43">
 </head>
 <body>
 
@@ -250,11 +250,18 @@
       <div id="pze-phase2" class="pze-phase" style="display:none">
         <h3>2. Joue le ou les coups de la solution</h3>
         <p class="hint">Trait aux <span id="pze-turn-label"></span>. Joue le coup à trouver, et en alternance les
-          réponses forcées de l’adversaire s’il y en a — autant de coups que tu veux.</p>
-        <div id="pze-sol-list" class="hint"></div>
+          réponses de l’adversaire s’il y en a — autant de coups que tu veux.</p>
+        <p class="hint"><b>Branches</b> : reviens à un coup (touche-le dans la liste, ou « ‹ Coup précédent ») puis joue un
+          autre coup. Au trait du joueur, chaque branche est une bonne réponse ; au trait de l’adversaire, ce sont ses
+          défenses possibles (l’appli en joue une au hasard). Une branche peut elle-même avoir des sous-branches.</p>
+        <div id="pze-sol-list" class="pz-tree"></div>
         <div class="btnrow">
           <button id="pze-back1" class="btn">‹ Échiquier</button>
-          <button id="pze-undo" class="btn">Annuler le coup</button>
+          <button id="pze-undo" class="btn">‹ Coup précédent</button>
+        </div>
+        <div class="btnrow">
+          <button id="pze-promote" class="btn">Branche principale</button>
+          <button id="pze-delnode" class="btn danger">Supprimer ce coup</button>
         </div>
         <button id="pze-done2" class="btn primary big">Suivant : titre et envoi</button>
       </div>
@@ -273,6 +280,7 @@
       <div id="pzs-info" class="hint"></div>
       <div id="pzs-desc" class="pz-desc" style="display:none"></div>
       <div id="pzs-status" class="hint center"></div>
+      <div id="pzs-tree" class="pz-tree" style="display:none"></div>
       <div class="btnrow">
         <button id="pzs-hint" class="btn">Indice</button>
         <button id="pzs-sol" class="btn">Voir la solution</button>
@@ -441,42 +449,43 @@
 <div id="modal"><div id="modal-box" class="box"></div></div>
 <div id="toast"></div>
 
-<script src="js/chess.js?v=42"></script>
-<script src="js/memo.js?v=42"></script>
-<script src="js/util.js?v=42"></script>
-<script src="js/statsdata.js?v=42"></script>
-<script src="js/livedata.js?v=42"></script>
-<script src="js/stats.js?v=42"></script>
-<script src="js/live.js?v=42"></script>
-<script src="js/clock.js?v=42"></script>
-<script src="js/board.js?v=42"></script>
-<script src="js/elo.js?v=42"></script>
-<script src="js/eloChart.js?v=42"></script>
-<script src="js/eloview.js?v=42"></script>
-<script src="js/records.js?v=42"></script>
-<script src="js/puzzles.js?v=42"></script>
-<script src="js/gameview.js?v=42"></script>
-<script src="js/pendule.js?v=42"></script>
-<script src="js/local.js?v=42"></script>
-<script src="js/engineStrength.js?v=42"></script>
-<script src="js/engine.js?v=42"></script>
-<script src="js/analysis.js?v=42"></script>
-<script src="js/coach.js?v=42"></script>
-<script src="js/ai.js?v=42"></script>
-<script src="js/rules.js?v=42"></script>
-<script src="js/chat.js?v=42"></script>
-<script src="js/chatview.js?v=42"></script>
-<script src="js/room.js?v=42"></script>
-<script src="js/net.js?v=42"></script>
-<script src="js/online.js?v=42"></script>
-<script src="js/memoview.js?v=42"></script>
-<script src="js/multichess.js?v=42"></script>
-<script src="js/multiboard.js?v=42"></script>
-<script src="js/multi.js?v=42"></script>
-<script src="js/multiroom.js?v=42"></script>
-<script src="js/multionline.js?v=42"></script>
-<script src="js/raceroom.js?v=42"></script>
-<script src="js/race.js?v=42"></script>
-<script src="js/app.js?v=42"></script>
+<script src="js/chess.js?v=43"></script>
+<script src="js/memo.js?v=43"></script>
+<script src="js/util.js?v=43"></script>
+<script src="js/statsdata.js?v=43"></script>
+<script src="js/livedata.js?v=43"></script>
+<script src="js/stats.js?v=43"></script>
+<script src="js/live.js?v=43"></script>
+<script src="js/clock.js?v=43"></script>
+<script src="js/board.js?v=43"></script>
+<script src="js/elo.js?v=43"></script>
+<script src="js/eloChart.js?v=43"></script>
+<script src="js/eloview.js?v=43"></script>
+<script src="js/records.js?v=43"></script>
+<script src="js/puzzletree.js?v=43"></script>
+<script src="js/puzzles.js?v=43"></script>
+<script src="js/gameview.js?v=43"></script>
+<script src="js/pendule.js?v=43"></script>
+<script src="js/local.js?v=43"></script>
+<script src="js/engineStrength.js?v=43"></script>
+<script src="js/engine.js?v=43"></script>
+<script src="js/analysis.js?v=43"></script>
+<script src="js/coach.js?v=43"></script>
+<script src="js/ai.js?v=43"></script>
+<script src="js/rules.js?v=43"></script>
+<script src="js/chat.js?v=43"></script>
+<script src="js/chatview.js?v=43"></script>
+<script src="js/room.js?v=43"></script>
+<script src="js/net.js?v=43"></script>
+<script src="js/online.js?v=43"></script>
+<script src="js/memoview.js?v=43"></script>
+<script src="js/multichess.js?v=43"></script>
+<script src="js/multiboard.js?v=43"></script>
+<script src="js/multi.js?v=43"></script>
+<script src="js/multiroom.js?v=43"></script>
+<script src="js/multionline.js?v=43"></script>
+<script src="js/raceroom.js?v=43"></script>
+<script src="js/race.js?v=43"></script>
+<script src="js/app.js?v=43"></script>
 </body>
 </html>

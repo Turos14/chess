@@ -32,7 +32,7 @@ Pas de build, pas de dépendances npm, pas de linter. Les tests sont de simples 
 
 ## Architecture
 
-- **Modules purs vs modules navigateur.** `chess.js`, `room.js`, `elo.js`, `engineStrength.js`, `memo.js`, `analysis.js`, `multichess.js`, `multiroom.js`, `raceroom.js`, `chat.js`, `statsdata.js`, `livedata.js` utilisent un
+- **Modules purs vs modules navigateur.** `chess.js`, `room.js`, `elo.js`, `engineStrength.js`, `memo.js`, `analysis.js`, `multichess.js`, `multiroom.js`, `raceroom.js`, `puzzletree.js`, `chat.js`, `statsdata.js`, `livedata.js` utilisent un
   wrapper UMD `(function (root, factory) {…})` : sans DOM, chargeables sous Node (`require`) et testés dans
   `test/`. Tous les autres fichiers de `public/js/` sont des IIFE qui posent un global sur `window`
   (`U`, `Board`, `GameView`, `Local`, `Online`, `AI`, `Rec`, `EloView`, `Puzzles`, `App`…) et dépendent de
@@ -99,6 +99,9 @@ Pas de build, pas de dépendances npm, pas de linter. Les tests sont de simples 
   Un ticket ouvert directement avec les templates `.github/ISSUE_TEMPLATE/` suit la même file (`puzzle-pending`).
   Les libellés des champs (`### <Label>` dans le corps du ticket) doivent rester synchronisés entre les templates,
   `relais/lib/ticket.js` et `puzzle-common.js`. `category` est un texte ou une liste de textes.
+  Solution avec branches : `puzzletree.js` (pur, testé ; texte façon PGN `d1h5 g7g6 (g8f6 h5f7) h5f7`, aussi chargé par
+  l'admin depuis le site). Dans `puzzles.json`, `solution` reste la ligne principale (compatibilité, course de problèmes
+  incluse) et `variations` (facultatif) porte l'arbre complet ; toujours lire l'arbre via `PuzzleTree.fromPuzzle(p)`.
 - **Relais (`relais/`)** : 2e projet, fonction Vercel qui crée les tickets à la place des visiteurs sans compte
   GitHub (`lib/ticket.js` produit le même corps de ticket que les templates — `test/relais.test.js` vérifie qu'il
   est relu par `puzzle-common.js`). Ses propositions portent `puzzle-pending` et ne sont publiées qu'à l'ajout de

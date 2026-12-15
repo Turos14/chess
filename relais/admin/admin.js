@@ -153,9 +153,16 @@
   var KIND_LABEL = { propose: 'Proposition', edit: 'Modification', 'delete': 'Suppression' };
 
   function parseSolution(fen, raw) {
-    // Retourne { ok, fens:[…], sans:[…], last:[from,to] par coup } ou { ok:false, text }
-    var list = Array.isArray(raw) ? raw.map(String) : String(raw || '').trim().split(/\s+/).filter(Boolean);
-    var text = list.join(' ');
+    // Retourne { ok, fens:[…], sans:[…], last:[from,to] par coup } ou { ok:false, text }. Solution avec branches
+    // (« d1h5 g7g6 (g8f6 h5f7) h5f7 ») : rejoue la ligne principale, `branches` = texte complet.
+    var list, text, branches = null;
+    if (!Array.isArray(raw) && /[()]/.test(String(raw || '')) && window.PuzzleTree) {
+      var pt = window.PuzzleTree.parse(String(raw));
+      if (pt.error) return { ok: false, text: String(raw) };
+      list = window.PuzzleTree.mainLine(pt.tree);
+      branches = window.PuzzleTree.toText(pt.tree);
+    } else list = Array.isArray(raw) ? raw.map(String) : String(raw || '').trim().split(/\s+/).filter(Boolean);
+    text = branches || list.join(' ');
     if (!window.Chess || !list.length) return { ok: false, text: text };
     try {
       var g = new window.Chess.Game(fen);
@@ -169,7 +176,8 @@
         moves.push([window.Chess.sqIndex(rec.from), window.Chess.sqIndex(rec.to)]);
         boards.push(g.board().slice());
       }
-      return { ok: true, boards: boards, sans: sans, moves: moves, text: text, turn: window.Chess.parseFen(fen).turn };
+      if (branches && window.PuzzleTree.validate(fen, window.PuzzleTree.parse(branches).tree, window.Chess)) return { ok: false, text: text };
+      return { ok: true, boards: boards, sans: sans, moves: moves, text: text, branches: branches, turn: window.Chess.parseFen(fen).turn };
     } catch (e) { return { ok: false, text: text }; }
   }
 
@@ -223,7 +231,7 @@
       update();
       var t = el('p', 'sol-text mono', parsed.text);
       wrap.appendChild(t);
-      wrap.appendChild(el('p', 'hint', 'Trait aux ' + (board.turn === 'w' ? 'Blancs' : 'Noirs') + '. Solution : ' + parsed.sans.join(' ')));
+      wrap.appendChild(el('p', 'hint', 'Trait aux ' + (board.turn === 'w' ? 'Blancs' : 'Noirs') + '. Solution' + (parsed.branches ? ' (ligne principale, branches dans le texte ci-dessus)' : '') + ' : ' + parsed.sans.join(' ')));
     } else {
       wrap.appendChild(el('p', 'sol-text mono', 'Solution : ' + (parsed.text || '(vide)')));
       wrap.appendChild(el('p', 'warn', 'Solution non rejouable (format ou coup illégal) : affichée en texte.'));
@@ -324,7 +332,7 @@
           else {
             t.appendChild(el('p', '', p.title || '(sans titre)'));
             t.appendChild(oldPuzzleInfo(p));
-            t.appendChild(puzzleBlock(p.fen, p.solution));
+            t.appendChild(puzzleBlock(p.fen, p.variations || p.solution));
           }
           targets.appendChild(t);
         });
@@ -350,7 +358,7 @@
           var p = findPuzzle(list, idv);
           if (p === undefined) oldWrap.appendChild(el('p', 'warn', 'Liste publiée indisponible.'));
           else if (p === null) oldWrap.appendChild(el('p', 'missing', 'Problème « ' + idv + ' » introuvable dans la liste publiée.'));
-          else { oldWrap.appendChild(oldPuzzleInfo(p)); oldWrap.appendChild(puzzleBlock(p.fen, p.solution)); }
+          else { oldWrap.appendChild(oldPuzzleInfo(p)); oldWrap.appendChild(puzzleBlock(p.fen, p.variations || p.solution)); }
         });
         if (hasBoard) {
           var versions = el('div', 'versions');

@@ -160,7 +160,7 @@
     var cid = myCid(), session = null, st = null;
     var opened = false, alive = true, connErr = null, curEpoch = -1, lastV = -1;
     var localStart = 0, localEnd = 0, tickSent = {}, timer = null, lastShown = '', lastSent = 0;
-    var cur = null;          // problème en cours : {round, i, id, puzzle, game, solIdx, sel, state, orient}
+    var cur = null;          // problème en cours : {round, i, id, puzzle, game, node (nœud de l'arbre de solution atteint), sel, state, orient}
     var pending = null;      // minuteur de la réponse automatique / du passage au suivant
     var stat = Stats.netSession('race');
 
@@ -191,7 +191,7 @@
     function loadPuzzle(i) {
       clearTimeout(pending); pending = null;
       var p = i < st.order.length ? byId[st.order[i]] : null;
-      cur = { round: st.round, i: i, id: st.order[i], puzzle: p, game: null, solIdx: 0, sel: -1, state: 'playing', orient: 'w' };
+      cur = { round: st.round, i: i, id: st.order[i], puzzle: p, game: null, node: p ? PuzzleTree.fromPuzzle(p) : null, sel: -1, state: 'playing', orient: 'w' };
       if (i >= st.order.length) { cur.state = 'done'; render(); return; }
       if (p) { try { cur.game = Chess.replay(p.fen, []); } catch (e) { cur.game = null; } }
       if (!cur.game) { answer(false); return; }    // problème absent de la liste de cet appareil : compté raté
@@ -224,37 +224,33 @@
       if (m.idx > exp || (m.idx < exp && nowMs() - lastSent > 2500)) loadPuzzle(m.idx);
     }
 
-    function expected() {
-      var u = cur.puzzle.solution[cur.solIdx];
-      return { from: u.slice(0, 2), to: u.slice(2, 4), promo: u.length > 4 ? u.charAt(4) : null };
-    }
-
     function tryMove(from, to, promo) {
       if (!cur || cur.state !== 'playing' || phase() !== 'run') return;
-      var exp = expected(), g = cur.game;
+      var g = cur.game, n = cur.node;
       var rec = g.move(from, to, promo);
       if (!rec) return;
-      var last = cur.solIdx === cur.puzzle.solution.length - 1;
-      var good = rec.from === exp.from && rec.to === exp.to && (!exp.promo || exp.promo === (rec.promo || 'q'));
-      // Dernier coup : tout mat est accepté, même s'il diffère de la solution enregistrée
-      if (!good && !(last && /#$/.test(rec.san))) {
+      // Toute branche prévue est une bonne réponse ; en fin de ligne, tout mat est aussi accepté
+      var next = PuzzleTree.find(n, rec.from, rec.to, rec.promo);
+      var lastMove = n.c.every(function (k) { return !k.c.length; });
+      if (!next && !(lastMove && /#$/.test(rec.san))) {
         g.undo();
         U.fx('warn');
         answer(false);
         return;
       }
       U.fx('move');
-      cur.solIdx++;
-      if (cur.solIdx >= cur.puzzle.solution.length) { answer(true); return; }
+      cur.node = next || { m: null, c: [] };
+      if (!cur.node.c.length) { answer(true); return; }
       cur.state = 'reply';
       render();
       var c = cur;
       pending = setTimeout(function () {
         pending = null;
         if (cur !== c || !alive) return;
-        var r = expected(), rr = c.game.move(r.from, r.to, r.promo);
-        if (rr) { c.solIdx++; U.fx('move'); }
-        if (c.solIdx >= c.puzzle.solution.length) { answer(true); return; }
+        // Réponse de l'adversaire : une de ses défenses prévues, au hasard
+        var r = c.node.c[Math.floor(Math.random() * c.node.c.length)], u = PuzzleTree.split(r.m);
+        if (c.game.move(u.from, u.to, u.promo)) { c.node = r; U.fx('move'); } else c.node = { m: null, c: [] };
+        if (!c.node.c.length) { answer(true); return; }
         c.state = 'playing';
         render();
       }, 300);

@@ -30,26 +30,58 @@
     if (list.indexOf(id) < 0) { list.push(id); U.store.set('puzzlesSolved', list); }
   }
 
-  function parseUci(u) {
-    return { from: u.slice(0, 2), to: u.slice(2, 4), promo: u.length > 4 ? u.charAt(4) : null };
-  }
-
   /* ---------- Validation (identique à ce que vérifie l'Action GitHub côté serveur) ---------- */
   // Retourne null si valide, sinon un message d'erreur.
+  // Solution avec branches possibles (« d1h5 g7g6 (g8f6 h5f7) h5f7 », voir puzzletree.js).
   function validatePuzzle(fen, solutionRaw) {
     if (!fen || !fen.replace(/^\s+|\s+$/g, '')) return 'FEN manquante.';
-    var uci = (solutionRaw || '').replace(/^\s+|\s+$/g, '').split(/\s+/).filter(function (s) { return s; });
-    if (!uci.length) return 'Indique au moins un coup de solution.';
+    var r = PuzzleTree.parse(solutionRaw);
+    if (r.error) return r.error;
+    return PuzzleTree.validate(fen, r.tree, Chess);
+  }
+
+  /* ---------- Arbre de coups affiché en notation (SAN), branches entre parenthèses ---------- */
+  // opts : {fen, tree, cur (nœud en surbrillance), onPick(path) (coups cliquables si fourni)}. Remplit box.
+  function renderTree(box, opts) {
+    U.clear(box);
     var g;
-    try { g = Chess.replay(fen, []); } catch (e) { return 'FEN invalide : ' + e.message; }
-    if (!g) return 'FEN invalide.';
-    for (var i = 0; i < uci.length; i++) {
-      var m = /^([a-h][1-8])([a-h][1-8])([qrbn])?$/i.exec(uci[i]);
-      if (!m) return 'Coup illisible : « ' + uci[i] + ' » (format attendu : e2e4, ou e7e8q pour une promotion).';
-      var rec = g.move(m[1], m[2], m[3] || null);
-      if (!rec) return 'Le coup n°' + (i + 1) + ' (« ' + uci[i] + ' ») n’est pas légal dans cette position.';
+    try { g = new Chess.Game(opts.fen); } catch (e) { return; }
+    var fp = opts.fen.split(' '), startTurn = fp[1] === 'b' ? 'b' : 'w', startFull = parseInt(fp[5], 10) || 1;
+    function label(ply, force) {
+      var white = (startTurn === 'w') === (ply % 2 === 0);
+      var num = startFull + Math.floor((ply + (startTurn === 'b' ? 1 : 0)) / 2);
+      return white ? num + '.' : (force ? num + '…' : '');
     }
-    return null;
+    function moveEl(n, path, ply, force) {
+      var u = PuzzleTree.split(n.m), rec = g.move(u.from, u.to, u.promo);
+      var lb = label(ply, force);
+      if (lb) box.appendChild(U.el('span', 'mnum', lb + ' '));
+      var sp = U.el('span', 'mv' + (n === opts.cur ? ' cur' : ''), rec ? rec.san : n.m);
+      if (opts.onPick) { var pth = path.concat([n]); U.on(sp, 'click', function () { opts.onPick(pth); }); }
+      box.appendChild(sp);
+      box.appendChild(document.createTextNode(' '));
+      return !!rec;
+    }
+    // Suite à partir de n (déjà joué) : coup principal, ses alternatives entre parenthèses, puis la continuation
+    function line(n, path, ply, force) {
+      if (!n.c.length) return;
+      var main = n.c[0], i;
+      var ok = moveEl(main, path, ply, force);
+      for (i = 1; i < n.c.length; i++) {
+        if (ok) g.undo();
+        box.appendChild(U.el('span', 'mpar', '('));
+        var ok2 = moveEl(n.c[i], path, ply, true);
+        line(n.c[i], path.concat([n.c[i]]), ply + 1, false);
+        if (ok2) g.undo();
+        if (box.lastChild && box.lastChild.nodeType === 3) box.removeChild(box.lastChild);   // pas d'espace avant « ) »
+        box.appendChild(U.el('span', 'mpar', ')'));
+        box.appendChild(document.createTextNode(' '));
+        ok = !!g.move(PuzzleTree.split(main.m).from, PuzzleTree.split(main.m).to, PuzzleTree.split(main.m).promo);
+      }
+      line(main, path.concat([main]), ply + 1, n.c.length > 1);
+      if (ok) g.undo();
+    }
+    line(opts.tree, [], 0, true);
   }
 
   /* ---------- Chargement ---------- */
@@ -173,8 +205,8 @@
       var item = U.el('div', 'item');
       var main = U.el('div', 'main');
       main.appendChild(U.el('div', 'ititle', (solved.indexOf(p.id) >= 0 ? '✓ ' : '') + (p.title || ('Problème #' + p.id))));
-      var nMoves = p.solution ? p.solution.length : 0;
-      var bits = [(p.author ? 'par ' + p.author : 'anonyme'), nMoves + ' coup' + (nMoves > 1 ? 's' : '') + ' à trouver'];
+      var nMoves = p.solution ? Math.ceil(p.solution.length / 2) : 0;
+      var bits = [(p.author ? 'par ' + p.author : 'anonyme'), nMoves + ' coup' + (nMoves > 1 ? 's' : '') + ' à trouver' + (p.variations ? ' (avec branches)' : '')];
       if (p.difficulty) bits.push(DIFF_LABEL[p.difficulty]);
       if (categoriesOf(p).length) bits.push(categoriesOf(p).join(', '));
       main.appendChild(U.el('div', 'isub', bits.join(' · ')));
@@ -202,7 +234,7 @@
   };
 
   /* ---------- Écran résolution ---------- */
-  // sv : {puzzle, game, sel, solIdx (prochain coup attendu), state, orient}
+  // sv : {puzzle, tree (arbre de solution), node (nœud atteint), game, sel, state, orient}
   var sv = null, boardInst = null;
   var revealTimer = null, flashTimer = null;
 
@@ -213,7 +245,8 @@
 
   function openPuzzle(p) {
     stopTimers();
-    sv = { puzzle: p, game: Chess.replay(p.fen, []), sel: -1, solIdx: 0, state: 'playing', orient: null };
+    var tree = PuzzleTree.fromPuzzle(p);
+    sv = { puzzle: p, tree: tree, node: tree, game: Chess.replay(p.fen, []), sel: -1, state: 'playing', orient: null };
     if (!sv.game) { U.toast('Problème illisible.'); return; }
     sv.orient = sv.game.turn();
     Stats.track('puzzle_open');
@@ -223,10 +256,12 @@
     var infoBits = [(p.author ? 'Proposé par ' + p.author : 'Anonyme'), 'trouve le coup des ' + (sv.orient === 'w' ? 'Blancs' : 'Noirs') + '.'];
     if (p.difficulty) infoBits.push(DIFF_LABEL[p.difficulty]);
     if (categoriesOf(p).length) infoBits.push(categoriesOf(p).join(', '));
+    if (PuzzleTree.branched(tree)) infoBits.push('plusieurs suites possibles');
     U.$('pzs-info').textContent = infoBits.join(' · ');
     var desc = U.$('pzs-desc');
     desc.textContent = p.description || '';
     desc.style.display = p.description ? '' : 'none';
+    U.$('pzs-tree').style.display = 'none';
     App.show('puzzle-solve');
     layoutSolve();
     renderSolve();
@@ -234,7 +269,7 @@
 
   P.open = function (p) { openPuzzle(p); };
 
-  function expectedMove() { return parseUci(sv.puzzle.solution[sv.solIdx]); }
+  function done() { return !sv.node.c.length; }
 
   function renderSolve() {
     if (!sv) return;
@@ -256,8 +291,15 @@
     status.className = 'hint center';
     if (sv.state === 'solved') { status.textContent = '✅ Résolu !'; U.addClass(status, 'ok'); }
     else if (sv.state === 'failed') { status.textContent = '❌ Ce n’est pas le bon coup — réessaie.'; status.className = 'error'; }
-    else if (sv.state === 'revealed') status.textContent = sv.solIdx >= sv.puzzle.solution.length ? 'Solution affichée.' : 'Solution en cours d’affichage…';
+    else if (sv.state === 'revealed') status.textContent = done() ? 'Solution affichée.' : 'Solution en cours d’affichage…';
     else status.textContent = 'Trait aux ' + (g.turn() === 'w' ? 'Blancs' : 'Noirs') + '.';
+    // Une fois résolu ou la solution affichée : toutes les branches du problème
+    var treeBox = U.$('pzs-tree'), showTree = (sv.state === 'solved' || sv.state === 'revealed') && PuzzleTree.branched(sv.tree);
+    treeBox.style.display = showTree ? '' : 'none';
+    if (showTree) {
+      renderTree(treeBox, { fen: sv.puzzle.fen, tree: sv.tree, cur: sv.node });
+      treeBox.insertBefore(U.el('div', 'hint', 'Toutes les suites :'), treeBox.firstChild);
+    }
     U.$('pzs-next').disabled = false;
   }
 
@@ -296,7 +338,7 @@
   }
 
   function finishIfDone() {
-    if (sv.solIdx >= sv.puzzle.solution.length) {
+    if (done()) {
       sv.state = 'solved';
       markSolved(sv.puzzle.id);
       Stats.track('puzzle_solved');
@@ -306,30 +348,32 @@
     return false;
   }
 
+  function playNode(n) {
+    var u = PuzzleTree.split(n.m), r = sv.game.move(u.from, u.to, u.promo);
+    if (r) sv.node = n;
+    return r;
+  }
+
   function trySolveMove(from, to, promo) {
     if (!sv) return;
-    var exp = expectedMove();
-    var fromName = Chess.sqName(from), toName = Chess.sqName(to);
-    var matches = exp.from === fromName && exp.to === toName && (!exp.promo || exp.promo === (promo || 'q'));
-    if (!matches) {
+    // Toute branche du problème est une bonne réponse
+    var n = PuzzleTree.find(sv.node, Chess.sqName(from), Chess.sqName(to), promo);
+    if (!n) {
       sv.state = 'failed';
       renderSolve();
       U.fx('warn');
       flashTimer = setTimeout(function () { if (sv && sv.state === 'failed') { sv.state = 'playing'; renderSolve(); } }, 900);
       return;
     }
-    var rec = sv.game.move(from, to, promo);
-    if (!rec) { sv.state = 'failed'; renderSolve(); return; }
+    if (!playNode(n)) { sv.state = 'failed'; renderSolve(); return; }
     U.fx('move');
-    sv.solIdx++;
     if (finishIfDone()) { renderSolve(); return; }
     renderSolve();
-    // Réponse forcée de l'adversaire, rejouée automatiquement
+    // Réponse de l'adversaire, rejouée automatiquement : une de ses défenses prévues, au hasard
     flashTimer = setTimeout(function () {
       if (!sv) return;
-      var reply = expectedMove();
-      var r = sv.game.move(reply.from, reply.to, reply.promo);
-      if (r) { sv.solIdx++; U.fx('move'); }
+      var replies = sv.node.c;
+      if (replies.length && playNode(replies[Math.floor(Math.random() * replies.length)])) U.fx('move');
       finishIfDone();
       renderSolve();
     }, 550);
@@ -339,26 +383,24 @@
     if (!sv) return;
     stopTimers();
     sv.game = Chess.replay(sv.puzzle.fen, []);
-    sv.sel = -1; sv.solIdx = 0; sv.state = 'playing';
+    sv.node = sv.tree; sv.sel = -1; sv.state = 'playing';
     renderSolve();
   }
 
   function hint() {
-    if (!sv || sv.state !== 'playing') return;
-    var exp = expectedMove();
-    U.toast('Indice : le coup part de la case ' + exp.from);
+    if (!sv || sv.state !== 'playing' || done()) return;
+    U.toast('Indice : le coup part de la case ' + PuzzleTree.split(sv.node.c[0].m).from);
   }
 
+  // Rejoue la ligne principale à partir de la position actuelle
   function revealSolution() {
     if (!sv) return;
     stopTimers();
     sv.state = 'revealed';
     renderSolve();
     revealTimer = setInterval(function () {
-      if (!sv || sv.solIdx >= sv.puzzle.solution.length) { clearInterval(revealTimer); revealTimer = null; return; }
-      var u = expectedMove();
-      var r = sv.game.move(u.from, u.to, u.promo);
-      if (r) { sv.solIdx++; U.fx('move'); renderSolve(); } else { clearInterval(revealTimer); revealTimer = null; }
+      if (!sv || done()) { clearInterval(revealTimer); revealTimer = null; if (sv) renderSolve(); return; }
+      if (playNode(sv.node.c[0])) { U.fx('move'); renderSolve(); } else { clearInterval(revealTimer); revealTimer = null; }
     }, 650);
   }
 
@@ -378,7 +420,9 @@
 
   /* ---------- Éditeur : placement des pièces (phase 1) puis coups de la solution (phase 2) ---------- */
   // ed : {phase:1|2, board:[64], turn:'w'|'b', tool (code pièce 'wK'.. ou 'erase' ou null),
-  //       fen, game, sel, moves:[uci...], sanList:[san...]} — null quand l'éditeur n'est pas ouvert.
+  //       fen, tree (arbre de solution, puzzletree.js), path (nœuds de la racine au coup affiché), game (position de ce
+  //       coup), sel} — null quand l'éditeur n'est pas ouvert. Jouer un autre coup depuis un coup déjà suivi crée une
+  //       branche (une sous-branche si on est déjà dans une branche).
   var ed = null, editorBoard = null, turnSeg = null;
   var PALETTE = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
   var paletteBtns = null;
@@ -414,7 +458,7 @@
   // editing : problème existant à modifier (bouton « Modif. ») — l'éditeur s'ouvre alors directement sur ses coups
   // de solution, rejoués depuis sa position (« ‹ Échiquier » pour changer la position elle-même).
   P.openEditor = function (editing) {
-    ed = { phase: 1, board: startBoard(), turn: 'w', tool: null, fen: null, game: null, sel: -1, moves: [], sanList: [], editing: editing || null };
+    ed = { phase: 1, board: startBoard(), turn: 'w', tool: null, fen: null, game: null, sel: -1, tree: PuzzleTree.fromLine([]), path: [], editing: editing || null };
     if (!editorBoard) { editorBoard = new Board(U.$('pze-board')); editorBoard.onSquare = onEditorSquare; }
     if (!paletteBtns) buildPalette();
     if (editing) loadIntoEditor(editing);
@@ -427,17 +471,29 @@
   };
 
   function loadIntoEditor(p) {
-    var pos, g;
-    try { pos = Chess.parseFen(p.fen); g = new Chess.Game(p.fen); } catch (e) { return; }
+    var pos;
+    try { pos = Chess.parseFen(p.fen); new Chess.Game(p.fen); } catch (e) { return; }
     ed.board = pos.board.slice(); ed.turn = pos.turn;
-    ed.fen = p.fen; ed.game = g; ed.phase = 2;
-    for (var i = 0; i < p.solution.length; i++) {
-      var m = parseUci(p.solution[i]), rec = g.move(m.from, m.to, m.promo);
-      if (!rec) break;
-      ed.moves.push(rec.from + rec.to + (rec.promo || ''));
-      ed.sanList.push(rec.san);
-    }
+    ed.fen = p.fen; ed.phase = 2;
+    ed.tree = PuzzleTree.clone(PuzzleTree.fromPuzzle(p));
+    // Affiche la position après la ligne principale
+    var path = [], n = ed.tree;
+    while (n.c.length) { n = n.c[0]; path.push(n); }
+    goTo(path);
   }
+
+  // Place l'éditeur sur un coup de l'arbre (path : nœuds depuis la racine) en rejouant la position
+  function goTo(path) {
+    var g = new Chess.Game(ed.fen), ok = [], i;
+    for (i = 0; i < path.length; i++) {
+      var u = PuzzleTree.split(path[i].m);
+      if (!g.move(u.from, u.to, u.promo)) break;
+      ok.push(path[i]);
+    }
+    ed.game = g; ed.path = ok; ed.sel = -1;
+  }
+  function curNode() { return ed.path.length ? ed.path[ed.path.length - 1] : ed.tree; }
+  function parentNode() { return ed.path.length > 1 ? ed.path[ed.path.length - 2] : ed.tree; }
 
   function onEditorSquare(idx) {
     if (!ed) return;
@@ -480,19 +536,45 @@
     U.dialog({ title: 'Promotion', node: node, onclose: function () { renderEditor(); } });
   }
 
+  // Coup joué : suit la branche existante si c'est le même coup, sinon en crée une nouvelle
   function playEditorMove(from, to, promo) {
     var rec = ed.game.move(from, to, promo);
     if (!rec) return;
-    ed.moves.push(rec.from + rec.to + (rec.promo || ''));
-    ed.sanList.push(rec.san);
+    var parent = curNode(), before = parent.c.length;
+    var n = PuzzleTree.child(parent, rec.from + rec.to + (rec.promo || ''));
+    ed.path.push(n);
     U.fx('move');
+    if (before && parent.c.length > before) U.toast('Nouvelle branche');
     renderEditor();
   }
 
-  function editorUndo() {
-    if (!ed || !ed.moves.length) return;
+  // Revient au coup précédent (sans rien effacer)
+  function editorBack() {
+    if (!ed || !ed.path.length) return;
     ed.game.undo();
-    ed.moves.pop(); ed.sanList.pop();
+    ed.path.pop(); ed.sel = -1;
+    renderEditor();
+  }
+
+  // Supprime le coup affiché et tout ce qui le suit (ses branches comprises)
+  function editorDelete() {
+    if (!ed || !ed.path.length) return;
+    var n = curNode(), parent = parentNode();
+    function go() {
+      parent.c.splice(parent.c.indexOf(n), 1);
+      ed.game.undo(); ed.path.pop(); ed.sel = -1;
+      renderEditor();
+    }
+    if (n.c.length) U.confirm('Supprimer ce coup ?', 'Les coups qui le suivent (et leurs branches) seront aussi supprimés.', 'Supprimer', 'Annuler', go, null, true);
+    else go();
+  }
+
+  // La branche du coup affiché devient la suite principale (affichée en premier, rejouée par « Voir la solution »)
+  function editorPromote() {
+    if (!ed || !ed.path.length) return;
+    var n = curNode(), parent = parentNode(), i = parent.c.indexOf(n);
+    if (i <= 0) return;
+    parent.c.splice(i, 1); parent.c.unshift(n);
     renderEditor();
   }
 
@@ -509,29 +591,21 @@
     try { g = new Chess.Game(fen); } catch (e) { err.textContent = 'Position invalide : ' + e.message; return; }
     if (!g.legalMoves().length) { err.textContent = 'Cette position n’a aucun coup légal : il en faut au moins un à jouer.'; return; }
     err.textContent = '';
-    ed.fen = fen; ed.game = g; ed.sel = -1; ed.moves = []; ed.sanList = []; ed.phase = 2;
+    ed.fen = fen; ed.game = g; ed.sel = -1; ed.tree = PuzzleTree.fromLine([]); ed.path = []; ed.phase = 2;
     renderEditor();
   }
 
   function backToPhase1() {
     if (!ed) return;
-    function go() { ed.phase = 1; ed.fen = null; ed.game = null; ed.moves = []; ed.sanList = []; renderEditor(); }
-    if (ed.moves.length) U.confirm('Retourner à l’échiquier ?', 'Les coups déjà joués seront perdus.', 'Continuer', 'Annuler', go, null, true);
+    function go() { ed.phase = 1; ed.fen = null; ed.game = null; ed.tree = PuzzleTree.fromLine([]); ed.path = []; renderEditor(); }
+    if (ed.tree.c.length) U.confirm('Retourner à l’échiquier ?', 'Les coups déjà joués seront perdus.', 'Continuer', 'Annuler', go, null, true);
     else go();
   }
 
   function renderEditorMoves() {
     var box = U.$('pze-sol-list');
-    if (!ed.sanList.length) { box.textContent = 'Aucun coup joué pour l’instant.'; return; }
-    var fp = ed.fen.split(' '), startTurn = fp[1], startFull = parseInt(fp[5], 10) || 1, parts = [];
-    ed.sanList.forEach(function (san, i) {
-      var white = (startTurn === 'w') === (i % 2 === 0);
-      var num = startFull + Math.floor((i + (startTurn === 'b' ? 1 : 0)) / 2);
-      if (white) parts.push(num + '.');
-      else if (i === 0) parts.push(num + '…');
-      parts.push(san);
-    });
-    box.textContent = parts.join(' ');
+    if (!ed.tree.c.length) { U.clear(box); box.textContent = 'Aucun coup joué pour l’instant.'; return; }
+    renderTree(box, { fen: ed.fen, tree: ed.tree, cur: ed.path.length ? curNode() : null, onPick: function (path) { goTo(path); renderEditor(); } });
   }
 
   function renderEditor() {
@@ -556,8 +630,11 @@
       });
       U.$('pze-turn-label').textContent = g.turn() === 'w' ? 'Blancs' : 'Noirs';
       renderEditorMoves();
-      U.$('pze-undo').disabled = !ed.moves.length;
-      U.$('pze-done2').disabled = !ed.moves.length;
+      var n = ed.path.length ? curNode() : null;
+      U.$('pze-undo').disabled = !n;
+      U.$('pze-delnode').disabled = !n;
+      U.$('pze-promote').disabled = !n || parentNode().c.indexOf(n) <= 0;
+      U.$('pze-done2').disabled = !ed.tree.c.length;
     }
   }
 
@@ -568,8 +645,8 @@
   window.addEventListener('resize', function () { if (U.hasClass(U.$('scr-puzzle-editor'), 'active')) layoutEditor(); }, false);
 
   function finishEditorToSubmit() {
-    if (!ed || !ed.moves.length) return;
-    proposeDialog({ fen: ed.fen, solution: ed.moves.slice() }, ed.editing);
+    if (!ed || !ed.tree.c.length) return;
+    proposeDialog({ fen: ed.fen, tree: ed.tree }, ed.editing);
   }
 
   /* ---------- Demander la suppression d'un problème ---------- */
@@ -608,7 +685,7 @@
   // d : {fen, solutionRaw, title, author, category, difficulty, description}. editing : problème modifié (demande
   // « edit »), sinon nouvelle proposition (« propose »). Dans les deux cas, modération par Turos14 avant publication.
   function sendPuzzleRequest(d, editing) {
-    var uci = d.solutionRaw.replace(/^\s+|\s+$/g, '').split(/\s+/).join(' ');
+    var uci = PuzzleTree.toText(PuzzleTree.parse(d.solutionRaw).tree);   // texte normalisé (déjà validé)
     var payload = { kind: editing ? 'edit' : 'propose', fen: d.fen, solution: uci, title: d.title, category: d.category,
       difficulty: d.difficulty || '', description: d.description };
     if (editing) payload.id = editing.id; else payload.author = d.author;
@@ -617,20 +694,20 @@
       : 'Problème envoyé. Il apparaîtra dans la liste après validation par Turos14.');
   }
 
-  // prefill : {fen, solution:[uci...]} si on vient de l'éditeur visuel (champs FEN/solution masqués, déjà
+  // prefill : {fen, tree} si on vient de l'éditeur visuel (champs FEN/solution masqués, déjà
   // valides par construction — revérifiés quand même avant l'envoi) ; sinon saisie texte libre.
   // editing : problème existant (bouton « Modif. ») dont les champs pré-remplissent le formulaire.
   function proposeDialog(prefill, editing) {
     var node = U.el('div');
     var fenIn = null, solIn = null;
     if (prefill) {
-      var n = prefill.solution.length;
-      node.appendChild(U.el('p', 'hint', 'Position et solution construites avec l’éditeur (' + n + ' coup' + (n > 1 ? 's' : '') + ').'));
+      var n = PuzzleTree.size(prefill.tree), br = PuzzleTree.branched(prefill.tree);
+      node.appendChild(U.el('p', 'hint', 'Position et solution construites avec l’éditeur (' + n + ' coup' + (n > 1 ? 's' : '') + (br ? ', avec branches' : '') + ').'));
     } else {
       fenIn = U.el('input', 'txt'); fenIn.placeholder = 'FEN de départ'; fenIn.value = editing ? editing.fen : Chess.START; fenIn.setAttribute('autocomplete', 'off');
       node.appendChild(fenIn);
       solIn = U.el('input', 'txt'); solIn.placeholder = 'Solution, coups UCI séparés par des espaces (ex: d1h5 g7g6 h5f7)'; solIn.setAttribute('autocomplete', 'off');
-      if (editing) solIn.value = editing.solution.join(' ');
+      if (editing) solIn.value = PuzzleTree.toText(PuzzleTree.fromPuzzle(editing));
       node.appendChild(solIn);
     }
     var row = U.el('div', 'fieldrow');
@@ -688,14 +765,14 @@
     var diffOptions = [{ v: '', label: 'Non précisé' }];
     DIFFICULTIES.forEach(function (d) { diffOptions.push({ v: d, label: DIFF_LABEL[d] }); });
     var diffSeg = U.segmented(diffBox, diffOptions, editing && editing.difficulty ? editing.difficulty : '', null);
-    if (!prefill) node.appendChild(U.el('p', 'hint', 'Le coup à trouver, puis en alternance les réponses forcées de l’adversaire. Format UCI : « e2e4 », ou « e7e8q » pour une promotion.'));
+    if (!prefill) node.appendChild(U.el('p', 'hint', 'Le coup à trouver, puis en alternance les réponses forcées de l’adversaire. Format UCI : « e2e4 », ou « e7e8q » pour une promotion. Branches entre parenthèses, après le coup qu’elles remplacent : « d1h5 g7g6 (g8f6 h5f7) h5f7 ».'));
     var err = U.el('div', 'error');
     node.appendChild(err);
     var buttons = [{ label: 'Annuler' }];
     if (!prefill) buttons.push({ label: 'Éditeur visuel', fn: function (h) { h.close(true); P.openEditor(editing); } });
     function submit(h) {
       var fen = prefill ? prefill.fen : fenIn.value;
-      var solRaw = prefill ? prefill.solution.join(' ') : solIn.value;
+      var solRaw = prefill ? PuzzleTree.toText(prefill.tree) : solIn.value;
       var msg = validatePuzzle(fen, solRaw);
       var description = descIn.value.replace(/^\s+|\s+$/g, '');
       if (!msg && description.length > DESCRIPTION_MAX) msg = 'Description trop longue (' + DESCRIPTION_MAX + ' caractères maximum).';
@@ -740,7 +817,9 @@
     U.on(U.$('pze-next'), 'click', toPhase2);
     U.on(U.$('pze-text-mode'), 'click', function () { proposeDialog(null, ed && ed.editing); });
     U.on(U.$('pze-back1'), 'click', backToPhase1);
-    U.on(U.$('pze-undo'), 'click', editorUndo);
+    U.on(U.$('pze-undo'), 'click', editorBack);
+    U.on(U.$('pze-delnode'), 'click', editorDelete);
+    U.on(U.$('pze-promote'), 'click', editorPromote);
     U.on(U.$('pze-done2'), 'click', finishEditorToSubmit);
     turnSeg = U.segmented(U.$('pze-turn'), [{ v: 'w', label: 'Trait aux Blancs' }, { v: 'b', label: 'Trait aux Noirs' }], 'w', function (v) { if (ed) ed.turn = v; });
   };
