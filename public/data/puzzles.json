@@ -576,5 +576,20 @@
     "description": null,
     "addedAt": 1793119727014,
     "editedAt": 1795175276722
+  },
+  {
+    "id": "gh-143",
+    "fen": "8/4nk2/8/4b3/3N4/8/1Q6/3K4 b - - 0 1",
+    "solution": [
+      "e7c6",
+      "b2d2",
+      "c6d4"
+    ],
+    "title": "clouage relatif",
+    "author": "arthur",
+    "category": "technique",
+    "difficulty": "moyen",
+    "description": "le fou est cloué, comment en profité pour le capturé ?",
+    "addedAt": 1797358404114
   }
 ]
