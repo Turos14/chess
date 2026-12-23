@@ -592,5 +592,20 @@
     "difficulty": "moyen",
     "description": "Trouve le clouage et exploite le",
     "addedAt": 1797360237329
+  },
+  {
+    "id": "gh-147",
+    "fen": "rn3k1r/ppp3pp/8/q7/8/5Bp1/PPP3P1/KR1R4 w - - 0 1",
+    "solution": [
+      "d1d8",
+      "f8f7",
+      "d8h8"
+    ],
+    "title": "Enfilade",
+    "author": "Arthur",
+    "category": "technique",
+    "difficulty": "moyen",
+    "description": null,
+    "addedAt": 1798017021782
   }
 ]
