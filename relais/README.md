@@ -120,6 +120,9 @@ posés par `vercel.json`). Elle appelle `/api/admin?a=<action>` (même origine, 
 Installer ce site en tant qu'application) ; sur iPhone / iPad, Partager → « Sur l'écran d'accueil ». Manifeste
 `admin/manifest.webmanifest` et icônes `admin/icons/` (logo : cavalier sur disque en damier). Volontairement **sans
 service worker** : la page affiche des données de modération, rien n'est gardé en cache hors ligne. Test : `test/adminpwa.test.js`.
+Style iOS (admin seulement) : thèmes clair/sombre suivant le système (`prefers-color-scheme`, pas de réglage
+manuel), barre de navigation translucide et barre de statut iOS peinte dans la couleur de l'en-tête
+(`theme.js` choisit le style de la barre selon le thème, `viewport-fit=cover` + zones de sécurité dans `admin.css`).
 
 Variables d'environnement :
 
