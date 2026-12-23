@@ -151,7 +151,8 @@
     "author": "arthur",
     "category": "apprentissage",
     "difficulty": "facile",
-    "addedAt": 1792238791360
+    "addedAt": 1792238791360,
+    "race": false
   },
   {
     "id": "gh-57",
@@ -246,7 +247,8 @@
     "author": "arthur",
     "category": "ouverture",
     "difficulty": "moyen",
-    "addedAt": 1792333138606
+    "addedAt": 1792333138606,
+    "race": false
   },
   {
     "id": "gh-73",
@@ -271,7 +273,8 @@
     "author": "arthur",
     "category": "ouverture",
     "difficulty": "difficile",
-    "addedAt": 1792333221530
+    "addedAt": 1792333221530,
+    "race": false
   },
   {
     "id": "gh-77",
