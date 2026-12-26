@@ -26,6 +26,12 @@ man.icons.forEach(function (ic) {
 assert.strictEqual(pngSize(path.join(ADMIN, 'icons/icon-180.png')), '180x180');
 
 var html = fs.readFileSync(path.join(ADMIN, 'index.html'), 'utf8');
+// Barre de statut iOS peinte derrière l'en-tête sombre : viewport-fit=cover + zone de sécurité sur .top (admin.css).
+assert.ok(/viewport-fit=cover/.test(html), 'viewport-fit=cover absent');
+assert.ok(/name="theme-color" content="#23262d"/.test(html), 'theme-color doit suivre la barre du haut (#23262d)');
+var css = fs.readFileSync(path.join(ADMIN, 'admin.css'), 'utf8');
+assert.ok(/env\(safe-area-inset-top\)/.test(css), 'zone de sécurité absente de admin.css');
+assert.ok(!/@media \(prefers-color-scheme/.test(css), 'ancien style sombre uniquement (pas de thème clair)');
 assert.ok(/rel="manifest" href="manifest\.webmanifest"/.test(html));
 assert.ok(/rel="apple-touch-icon" href="icons\/icon-180\.png"/.test(html));
 assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/.test(html), 'aucun script en ligne (CSP)');

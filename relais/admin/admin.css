@@ -23,7 +23,7 @@ input { font: inherit; color: #fff; background: var(--card2); border: 1px solid 
 .login-card input { width: 100%; font-size: 16px; }
 .login-card .btn { width: 100%; margin-top: 14px; padding: 13px; }
 
-.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px; background: var(--card); position: sticky; top: 0; z-index: 5; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px; padding-top: calc(12px + constant(safe-area-inset-top)); padding-top: calc(12px + env(safe-area-inset-top)); background: var(--card); position: sticky; top: 0; z-index: 5; }
 .top h1 { font-size: 18px; }
 .tabs { display: flex; gap: 6px; flex: 1 1 auto; order: 3; width: 100%; overflow-x: auto; }
 .tab { padding: 9px 14px; border: 0; border-radius: 18px; background: var(--card2); color: #c7ccd6; font-size: 14px; white-space: nowrap; }
