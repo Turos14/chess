@@ -179,14 +179,11 @@
     var c = r.curve, n = Math.max(1, c.length - 1), i, d = 'M0,40';
     for (i = 0; i < c.length; i++) d += ' L' + (i / n * 100).toFixed(2) + ',' + (40 - c[i] * 0.4).toFixed(2);
     d += ' L100,40 Z';
-    // Couleurs du thème courant (clair/sombre, variables de style.css), repli sur l'ancien thème sombre.
-    var cs = window.getComputedStyle(document.documentElement);
-    var vr = function (name, fb) { var v = cs.getPropertyValue(name); v = v && v.replace(/^\s+|\s+$/g, ''); return v || fb; };
-    var marks = r.keyPlies.map(function (k) { return '<rect x="' + (k / n * 100 - 0.4).toFixed(2) + '" y="0" width="0.8" height="40" fill="' + vr('--red-tx', '#ff5a5a') + '"/>'; }).join('');
-    var cur = st.mainLine ? '<rect x="' + (Math.min(st.ply, n) / n * 100 - 0.5).toFixed(2) + '" y="0" width="1" height="40" fill="' + vr('--blue', '#3d7eff') + '"/>' : '';
+    var marks = r.keyPlies.map(function (k) { return '<rect x="' + (k / n * 100 - 0.4).toFixed(2) + '" y="0" width="0.8" height="40" fill="#ff5a5a"/>'; }).join('');
+    var cur = st.mainLine ? '<rect x="' + (Math.min(st.ply, n) / n * 100 - 0.5).toFixed(2) + '" y="0" width="1" height="40" fill="#3d7eff"/>' : '';
     box.innerHTML = '<svg viewBox="0 0 100 40" preserveAspectRatio="none" width="100%" height="100%">' +
-      '<rect width="100" height="40" fill="' + vr('--fill', '#3a3d46') + '"/><path d="' + d + '" fill="' + vr('--txt', '#e9e9e9') + '"/>' +
-      '<rect y="19.8" width="100" height="0.4" fill="' + vr('--mute', '#888') + '"/>' + marks + cur + '</svg>';
+      '<rect width="100" height="40" fill="#3a3d46"/><path d="' + d + '" fill="#e9e9e9"/>' +
+      '<rect y="19.8" width="100" height="0.4" fill="#888"/>' + marks + cur + '</svg>';
   }
 
   function jumpKey(dir) {

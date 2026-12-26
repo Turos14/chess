@@ -26,16 +26,6 @@ man.icons.forEach(function (ic) {
 assert.strictEqual(pngSize(path.join(ADMIN, 'icons/icon-180.png')), '180x180');
 
 var html = fs.readFileSync(path.join(ADMIN, 'index.html'), 'utf8');
-// Style iOS : barre de statut peinte derrière l'en-tête (viewport-fit=cover + safe-area, voir admin.css),
-// thème clair/sombre suivi via les metas theme-color et theme.js (iOS ne suit pas prefers-color-scheme seul).
-assert.ok(/viewport-fit=cover/.test(html), 'viewport-fit=cover absent');
-assert.ok(/name="theme-color"[^>]*media="\(prefers-color-scheme: light\)"[^>]*content="#f9f9f9"/.test(html), 'theme-color clair absent');
-assert.ok(/name="theme-color"[^>]*media="\(prefers-color-scheme: dark\)"[^>]*content="#1c1c1e"/.test(html), 'theme-color sombre absent');
-assert.ok(/<script src="theme\.js"><\/script>/.test(html), 'theme.js absent');
-assert.ok(fs.existsSync(path.join(ADMIN, 'theme.js')), 'fichier theme.js absent');
-var css = fs.readFileSync(path.join(ADMIN, 'admin.css'), 'utf8');
-assert.ok(/@media \(prefers-color-scheme: light\)/.test(css), 'thème clair absent de admin.css');
-assert.ok(/env\(safe-area-inset-top/.test(css), 'zone de sécurité absente de admin.css');
 assert.ok(/rel="manifest" href="manifest\.webmanifest"/.test(html));
 assert.ok(/rel="apple-touch-icon" href="icons\/icon-180\.png"/.test(html));
 assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>/.test(html), 'aucun script en ligne (CSP)');
