@@ -57,19 +57,31 @@ Application web en JS / CSS / HTML (sans framework, code ES5 pour les anciens iO
   classement, sinon 1200) ; avec un seul camp, on joue l'autre à la main et « Annuler le coup » retire aussi la
   réponse de l'IA. Modifiable à tout moment de l'édition. Restriction volontaire : pas de
   branche depuis une autre branche (pas de sous-arbre).
-- **Échecs aléatoires Fischer (960)** : case à cocher dans les réglages des parties locale, en ligne et contre
+- **Échecs aléatoires Fischer (960)** : choix « 960 » dans les réglages des parties locale, en ligne et contre
   l'IA. Les pièces de la 1re rangée sont tirées au hasard parmi les 960 placements possibles (fous de couleurs
   opposées, roi entre les deux tours), **indépendamment pour chaque camp** : Blancs et Noirs n'ont en général pas
   le même placement. **Pas de roque** dans ces parties (choix de l'appli). Fonctionne aussi en ligne (position
   transmise par l'hôte, conservée en cas de bascule), dans les
-  parties enregistrées et l'export PGN (position de départ dans la balise `FEN`).
+  parties enregistrées et l'export PGN (position de départ dans la balise `FEN`). Option « 960+ » : le 960
+  officiel, même placement pour les deux camps et roque autorisé.
 - **Horde, Sprint des rois et Roi au centre** : variantes à victoire spéciale (règles façon Lichess), choisies
   dans les réglages des parties locale, en ligne et contre l'IA (le moteur les joue nativement via
   `UCI_Variant`). *Horde* : 36 pions blancs sans roi contre l'armée noire complète (les Noirs gagnent en
-  capturant tous les pions, les Blancs par mat). *Sprint des rois (Racing Kings)* : toutes les pièces sur les
-  rangs 1-2, premier roi à la rangée opposée gagne, coups donnant échec interdits. *Roi au centre (King of the
+  capturant tous les pions, les Blancs par mat). *Sprint des rois (Racing Kings)* : les deux armées sans pions
+  sur les rangs 1-2 côte à côte, premier roi en 8e rangée gagne, coups donnant échec interdits. *Roi au centre (King of the
   Hill)* : premier roi en d4/d5/e4/e5 gagne, le mat aussi. Ces trois variantes ne comptent pas pour l'Elo
   (en classique contre l'IA, en revanche, la partie compte — voir ci-dessus).
+- **Problème du jour, série quotidienne et Puzzle Rush** (onglet Problèmes) : un problème fixe par jour (le même
+  pour tous les appareils), série de jours consécutifs résolus stockée sur l'appareil ; Puzzle Rush solo :
+  3 minutes, 3 erreurs, record personnel local.
+- **Revanches** : en fin de partie locale ou contre l'IA, « Revanche » (mêmes couleurs) ou « couleurs inversées » ;
+  en ligne, proposition de revanche avec échange des camps (l'adversaire accepte ou refuse).
+- **Indice en partie** : bouton dans la barre d'outils des parties locale et contre l'IA (jamais en ligne) :
+  le moteur surligne la pièce à jouer et annonce le coup ; la partie devient « aidée » et ne compte plus pour l'Elo.
+- **Thèmes d'échiquier** : Bois, Bleu, Vert ou Gris (Menu de partie → Réglages), appliqués partout.
+- **Sauvegarde complète** : écran Règles, export/import d'un fichier JSON (parties enregistrées, Elo,
+  aide-mémoire, problèmes résolus, réglages) ; les parties en ligne en cours et l'identifiant d'appareil ne sont
+  pas sauvegardés. En tête de la liste des parties enregistrées, résumé des résultats par variante.
 - **Échecs à plusieurs** (onglet dédié) : **3 joueurs** sur l'échiquier hexagonal « Yalta » (96 cases, Blancs /
   Noirs / Rouges) ou **4 joueurs** sur l'échiquier en croix 14×14 (Rouges / Bleus / Jaunes / Verts, option équipes 2
   contre 2). Sur un seul appareil, ou **en ligne** (chacun sur son appareil, code à 5 caractères, spectateurs ; même

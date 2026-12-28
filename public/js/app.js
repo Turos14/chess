@@ -77,6 +77,7 @@
     for (i = 0; i < btns.length; i++) {
       (function (b) { U.on(b, 'click', function () { App.show(b.getAttribute('data-go')); }); })(btns[i]);
     }
+    U.applyBoardTheme(U.getSetting('boardTheme'));
     GameView.init();
     Pendule.init();
     Local.init();

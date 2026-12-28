@@ -380,6 +380,12 @@
         ctrl.view.faceToFace = v; V.refresh();
       }));
     }
+    node.appendChild(U.el('h3', null, 'Thème de l’échiquier'));
+    var themeBox = U.el('div');
+    node.appendChild(themeBox);
+    U.segmented(themeBox, [
+      { v: 'wood', label: 'Bois' }, { v: 'blue', label: 'Bleu' }, { v: 'green', label: 'Vert' }, { v: 'gray', label: 'Gris' }
+    ], U.getSetting('boardTheme'), function (v) { U.setSetting('boardTheme', v); U.applyBoardTheme(v); });
     node.appendChild(U.checkbox('Afficher les coups possibles', U.getSetting('hints'), function (v) { U.setSetting('hints', v); V.refresh(); }));
     node.appendChild(U.checkbox('Afficher les coordonnées', U.getSetting('coords'), function (v) { U.setSetting('coords', v); V.refresh(); }));
     node.appendChild(U.el('h3', null, 'Alertes'));

@@ -1,3 +1,8 @@
+/* Thèmes d'échiquier (réglage « Thème de l'échiquier » des paramètres de partie, appliqué sur <body>) */
+:root { --sq-l:#f0d9b5; --sq-d:#b58863; --sq-l-last:#f6ec8f; --sq-d-last:#dbc34b; --sq-sel:#86cf86; --co-l:#b58863; --co-d:#f0d9b5; }
+body[data-board-theme="blue"] { --sq-l:#dee3e6; --sq-d:#8ca2ad; --sq-l-last:#f2f27a; --sq-d-last:#dcd85e; --co-l:#8ca2ad; --co-d:#dee3e6; }
+body[data-board-theme="green"] { --sq-l:#eaeed2; --sq-d:#769656; --sq-l-last:#eef2a0; --sq-d-last:#cfd66f; --co-l:#769656; --co-d:#eaeed2; }
+body[data-board-theme="gray"] { --sq-l:#e3e3e3; --sq-d:#8a8a8a; --sq-l-last:#e8e08a; --sq-d-last:#cbb545; --co-l:#8a8a8a; --co-d:#e3e3e3; }
 * { -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; padding: 0; height: 100%; background: #1b1d22; color: #eee; overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -83,24 +88,24 @@ h3 { margin: 20px 0 8px; font-size: 13px; text-transform: uppercase; letter-spac
 #toast.show { opacity: 1; -webkit-transform: translateX(-50%) translateY(0); transform: translateX(-50%) translateY(0); }
 textarea.pgn { width: 100%; height: 200px; background: #14161a; color: #eee; font-family: Menlo, Consolas, monospace; font-size: 13px; border: 1px solid #444; border-radius: 8px; padding: 8px; }
 .promo { text-align: center; margin: 8px 0; }
-.pbtn { display: inline-block; position: relative; margin: 4px; padding: 0; border: 0; border-radius: 8px; background: #b58863; vertical-align: top; }
+.pbtn { display: inline-block; position: relative; margin: 4px; padding: 0; border: 0; border-radius: 8px; background: var(--sq-d); vertical-align: top; }
 
 /* Échiquier */
-.board { position: relative; background: #b58863; overflow: hidden; }
+.board { position: relative; background: var(--sq-d); overflow: hidden; }
 .sq { position: absolute; width: 12.5%; height: 12.5%; cursor: pointer; }
-.sq.light { background-color: #f0d9b5; }
-.sq.dark { background-color: #b58863; }
-.sq.last.light { background-color: #f6ec8f; }
-.sq.last.dark { background-color: #dbc34b; }
-.sq.sel.light, .sq.sel.dark { background-color: #86cf86; }
+.sq.light { background-color: var(--sq-l); }
+.sq.dark { background-color: var(--sq-d); }
+.sq.last.light { background-color: var(--sq-l-last); }
+.sq.last.dark { background-color: var(--sq-d-last); }
+.sq.sel.light, .sq.sel.dark { background-color: var(--sq-sel); }
 .sq.chk { background-image: -webkit-radial-gradient(circle, #ff3b3b 0%, #e74c3c 35%, rgba(231,76,60,0) 75%); background-image: radial-gradient(circle, #ff3b3b 0%, #e74c3c 35%, rgba(231,76,60,0) 75%); }
 .sq.tgt:after { content: ""; position: absolute; left: 34%; top: 34%; width: 32%; height: 32%; border-radius: 50%; background: rgba(20,60,20,.4); }
 .sq.cap:before { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(231,76,60,.55); }
 .co { position: absolute; font-style: normal; font-weight: bold; font-size: .26em; line-height: 1; pointer-events: none; }
 .cf { right: 4%; bottom: 3%; }
 .cr { left: 4%; top: 3%; }
-.light .co { color: #b58863; }
-.dark .co { color: #f0d9b5; }
+.light .co { color: var(--co-l); }
+.dark .co { color: var(--co-d); }
 
 /* Écran de partie */
 #g-head, #g-top, #g-board, #g-bottom, #g-tools { position: absolute; }
@@ -270,9 +275,9 @@ textarea.pgn { width: 100%; height: 200px; background: #14161a; color: #eee; fon
 .mu-tools { display: -webkit-box; display: -webkit-flex; display: flex; }
 .mu-tools .tbtn { min-height: 44px; }
 .mc { stroke: #1b1d22; stroke-width: 0.4; }   /* unités ×100, voir multiboard.js */
-.mc-l { fill: #f0d9b5; } .mc-d { fill: #b58863; }
-.mc-last { fill: #cdd26a; } .mc-d.mc-last { fill: #aaa23a; }
-.mc-sel { fill: #7fa650; }
+.mc-l { fill: var(--sq-l); } .mc-d { fill: var(--sq-d); }
+.mc-last { fill: var(--sq-l-last); } .mc-d.mc-last { fill: var(--sq-d-last); }
+.mc-sel { fill: var(--sq-sel); }
 .mc-chk { fill: #e05a4f; }
 .md-dot { fill: rgba(20, 30, 20, .35); }
 .md-cap { fill: none; stroke: rgba(20, 30, 20, .4); stroke-width: 1.2; }

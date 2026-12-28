@@ -16,6 +16,7 @@ assert.ok(!fs.existsSync(path.join(PUB, 'js', 'theme.js')), 'fichier js/theme.js
 var css = fs.readFileSync(path.join(PUB, 'css', 'style.css'), 'utf8');
 assert.ok(/env\(safe-area-inset-top\)/.test(css), 'zone de sécurité absente de style.css');
 assert.ok(!/@media \(prefers-color-scheme/.test(css), 'ancien style sombre uniquement (pas de thème clair)');
+assert.ok(/data-board-theme="blue"/.test(css) && /data-board-theme="green"/.test(css) && /--sq-l:/.test(css), 'thèmes d’échiquier absents de style.css');
 
 var man = JSON.parse(fs.readFileSync(path.join(PUB, 'manifest.json'), 'utf8'));
 assert.strictEqual(man.theme_color, '#1b1d22', 'manifest.theme_color sombre attendu');

@@ -79,7 +79,7 @@
     }
   };
 
-  var DEFAULTS = { sound: 'sound', hints: true, coords: true };
+  var DEFAULTS = { sound: 'sound', hints: true, coords: true, boardTheme: 'wood' };
   U.getSetting = function (k) {
     var s = U.store.get('settings', {});
     return s.hasOwnProperty(k) ? s[k] : DEFAULTS[k];
@@ -88,6 +88,11 @@
     var s = U.store.get('settings', {});
     s[k] = v;
     U.store.set('settings', s);
+  };
+
+  // Thème d’échiquier appliqué sur <body data-board-theme="…"> (variables CSS dans style.css)
+  U.applyBoardTheme = function (v) {
+    if (document.body) document.body.setAttribute('data-board-theme', v || 'wood');
   };
 
   /* ---------- Formats ---------- */
