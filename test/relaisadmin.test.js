@@ -220,6 +220,24 @@ assert(cr.length <= 300 && !/\n/.test(cr) && cr.indexOf('@' + Z) >= 0 && cr.inde
   assert.strictEqual((await run(h, req('approve', 'POST', { cookie: cookie, body: {} }))).status, 400);
   assert.strictEqual(gh.calls.slice(n).filter(function (c) { return c.method !== 'GET'; }).length, 0);
 
+  // Approve_batch : plusieurs tickets approuvés en un lot (dédoublonné), échecs rapportés par ticket sans bloquer le lot.
+  var beforeBatch = gh.calls.length;
+  r = await run(h, req('approve_batch', 'POST', { cookie: cookie, body: { numbers: [1, 2, 99, 6, 2] } }));
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(r.json.approved, [1, 2, 6]);
+  assert.deepStrictEqual(r.json.failed, [{ number: 99, error: 'Ticket introuvable.' }]);
+  var batchWrites = gh.calls.slice(beforeBatch).filter(function (c) { return c.method === 'POST'; });
+  assert.deepStrictEqual(batchWrites.map(function (c) { return c.path; }), ['/issues/1/comments', '/issues/2/comments', '/issues/6/comments']);
+  assert.ok(batchWrites[0].body.body.indexOf('<!-- admin-approve:propose -->') >= 0);
+  assert.ok(batchWrites[2].body.body.indexOf('<!-- admin-approve:delete -->') >= 0);
+  // Listes invalides : vide, pas un tableau, numéro non entier, plus de 50 numéros -> 400 sans aucun appel GitHub.
+  var beforeInvalid = gh.calls.length;
+  assert.strictEqual((await run(h, req('approve_batch', 'POST', { cookie: cookie, body: { numbers: [] } }))).status, 400);
+  assert.strictEqual((await run(h, req('approve_batch', 'POST', { cookie: cookie, body: { numbers: '1,2' } }))).status, 400);
+  assert.strictEqual((await run(h, req('approve_batch', 'POST', { cookie: cookie, body: { numbers: [1.5] } }))).status, 400);
+  assert.strictEqual((await run(h, req('approve_batch', 'POST', { cookie: cookie, body: { numbers: Array.from({ length: 51 }, function (_, i) { return i + 1; }) } }))).status, 400);
+  assert.strictEqual(gh.calls.length, beforeInvalid);
+
   // Refuse : commentaire (raison nettoyée) puis fermeture non planifiée ; ticket fermé refusé.
   make([issue(8, ['puzzle-pending'], 'x'), issue(9, ['puzzle-pending'], 'y', { state: 'closed' })]);
   cookie = await login();

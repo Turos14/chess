@@ -291,6 +291,18 @@
     return d;
   }
 
+  // Sélection multiple de la file de modération : les tickets cochés sont approuvés en un lot,
+  // traité en une seule fois côté Actions GitHub (un seul déploiement).
+  var queueSelection = {}, queueChecks = [], batchCountEl = null, batchBtn = null, batchToggleBtn = null;
+  function refreshBatchBar() {
+    if (!batchBtn) return;
+    var n = Object.keys(queueSelection).length;
+    batchBtn.disabled = !n;
+    batchBtn.textContent = n ? 'Approuver la sélection (' + n + ')' : 'Approuver la sélection';
+    if (batchCountEl) batchCountEl.textContent = n ? n + ' ticket(s) sélectionné(s) — un seul déploiement pour le lot.' : 'Coche plusieurs tickets, puis approuve-les en un seul déploiement.';
+    if (batchToggleBtn) batchToggleBtn.textContent = n && queueChecks.length && queueChecks.every(function (c) { return c.input.checked; }) ? 'Tout décocher' : 'Tout cocher';
+  }
+
   function buildCard(it, onDone) {
     var card = el('article', 'card ticket');
     var head = el('div', 't-head');
@@ -379,10 +391,21 @@
     var bNo = el('button', 'btn danger', 'Refuser');
     bOk.type = bNo.type = 'button';
     var panel = el('div');
+    var selLab = el('label', 'sel', 'Sélectionner pour le lot');
+    var selBox = document.createElement('input');
+    selBox.type = 'checkbox';
+    selBox.checked = !!queueSelection[it.number];
+    selLab.insertBefore(selBox, selLab.firstChild);
+    queueChecks.push({ number: it.number, input: selBox });
+    selBox.addEventListener('change', function () {
+      if (selBox.checked) queueSelection[it.number] = true; else delete queueSelection[it.number];
+      refreshBatchBar();
+    });
+    actions.appendChild(selLab);
     actions.appendChild(bOk); actions.appendChild(bNo); actions.appendChild(panel);
     card.appendChild(actions);
 
-    function busy(v) { bOk.disabled = bNo.disabled = v; }
+    function busy(v) { bOk.disabled = bNo.disabled = v; selBox.disabled = v; }
     function finish(promise, okMsg) {
       busy(true);
       promise.then(function () {
@@ -428,6 +451,7 @@
 
   function loadQueue() {
     var q = $('queue');
+    queueSelection = {}; queueChecks = []; batchCountEl = null; batchBtn = null; batchToggleBtn = null;
     clear(q);
     q.appendChild(el('p', 'empty', 'Chargement…'));
     api('queue').then(function (d) {
@@ -435,10 +459,45 @@
       var items = d.items || [];
       var count = items.length;
       var upd = function () { $('modBadge').textContent = count ? String(count) : ''; if (!count) { clear(q); q.appendChild(el('p', 'empty', 'Aucun ticket en attente.')); } };
+      if (items.length) {
+        var bar = el('div', 'batch-bar');
+        var hint = el('span', 'hint', 'Coche plusieurs tickets, puis approuve-les en un seul déploiement.');
+        var toggle = el('button', 'btn ghost', 'Tout cocher');
+        var go = el('button', 'btn primary', 'Approuver la sélection');
+        go.type = toggle.type = 'button';
+        go.disabled = true;
+        batchCountEl = hint; batchBtn = go; batchToggleBtn = toggle;
+        toggle.addEventListener('click', function () {
+          var all = items.every(function (it) { return queueSelection[it.number]; });
+          items.forEach(function (it) { if (all) delete queueSelection[it.number]; else queueSelection[it.number] = true; });
+          queueChecks.forEach(function (c) { c.input.checked = !!queueSelection[c.number]; });
+          refreshBatchBar();
+        });
+        go.addEventListener('click', function () {
+          var nums = Object.keys(queueSelection).map(Number);
+          if (!nums.length) return;
+          if (!window.confirm('Approuver ' + nums.length + ' ticket(s) en un seul lot (un seul déploiement) ?\n' + nums.map(function (n) { return '#' + n; }).join(', '))) return;
+          go.disabled = true; toggle.disabled = true;
+          api('approve_batch', { body: { numbers: nums } }).then(function (res) {
+            var okN = (res.approved || []).length, failed = res.failed || [];
+            flash('Lot approuvé : ' + okN + ' ticket(s)' + (failed.length ? ' — échecs : ' + failed.map(function (f) { return '#' + f.number + ' (' + f.error + ')'; }).join(', ') : '') + '. Un seul déploiement suivra dans quelques minutes.', !failed.length);
+            loadQueue();
+          }).catch(function (e) {
+            go.disabled = false; toggle.disabled = false;
+            if (e.status !== 401) flash('Échec du lot : ' + e.message, false);
+          });
+        });
+        bar.appendChild(hint); bar.appendChild(toggle); bar.appendChild(go);
+        q.appendChild(bar);
+      }
       items.forEach(function (it) {
-        q.appendChild(buildCard(it, function (card) { card.parentNode.removeChild(card); count--; upd(); }));
+        q.appendChild(buildCard(it, function (card) {
+          card.parentNode.removeChild(card); count--;
+          delete queueSelection[it.number]; refreshBatchBar(); upd();
+        }));
       });
       upd();
+      refreshBatchBar();
     }).catch(function (e) {
       if (e.status === 401) return;
       clear(q);

@@ -26,8 +26,9 @@ Application web en JS / CSS / HTML (sans framework, code ES5 pour les anciens iO
   dernière activité (1 h après la fin). En ligne, partagée seulement si tous les joueurs ont accepté.
 - **Règles** : écran « Règles » depuis l'accueil, et « Règles » dans le menu d'une partie (ouvre la variante jouée).
 - **Partie contre Hulotte** (la chouette, jouée par Stockfish calibré approximativement sur l'Elo visé) : choisis ta couleur, le niveau
-  de l'IA (pré-rempli avec ton Elo actuel si ton nom est suivi), avec ou sans pendule. L'IA ne compte jamais pour
-  le classement : ta note sert à régler sa force, dans un seul sens. Le niveau est modifiable **en cours de
+  de l'IA (pré-rempli avec ton Elo actuel si ton nom est suivi), avec ou sans pendule. En **classique**
+  uniquement, la partie compte pour ton classement Elo (contre la note du niveau choisi, si tu as donné ton
+  nom) ; en 960 et dans les autres variantes, elle ne compte pas. Le niveau est modifiable **en cours de
   partie** (menu « Niveau de l'IA », s'applique au coup suivant).
 - **Classement Elo** (onglet dédié) : chaque partie locale ou en ligne terminée entre deux joueurs nommés
   différemment (pas juste « Blancs »/« Noirs ») met à jour leur note (1200 au départ, K décroissant avec
@@ -62,6 +63,13 @@ Application web en JS / CSS / HTML (sans framework, code ES5 pour les anciens iO
   le même placement. **Pas de roque** dans ces parties (choix de l'appli). Fonctionne aussi en ligne (position
   transmise par l'hôte, conservée en cas de bascule), dans les
   parties enregistrées et l'export PGN (position de départ dans la balise `FEN`).
+- **Horde, Sprint des rois et Roi au centre** : variantes à victoire spéciale (règles façon Lichess), choisies
+  dans les réglages des parties locale, en ligne et contre l'IA (le moteur les joue nativement via
+  `UCI_Variant`). *Horde* : 36 pions blancs sans roi contre l'armée noire complète (les Noirs gagnent en
+  capturant tous les pions, les Blancs par mat). *Sprint des rois (Racing Kings)* : toutes les pièces sur les
+  rangs 1-2, premier roi à la rangée opposée gagne, coups donnant échec interdits. *Roi au centre (King of the
+  Hill)* : premier roi en d4/d5/e4/e5 gagne, le mat aussi. Ces trois variantes ne comptent pas pour l'Elo
+  (en classique contre l'IA, en revanche, la partie compte — voir ci-dessus).
 - **Échecs à plusieurs** (onglet dédié) : **3 joueurs** sur l'échiquier hexagonal « Yalta » (96 cases, Blancs /
   Noirs / Rouges) ou **4 joueurs** sur l'échiquier en croix 14×14 (Rouges / Bleus / Jaunes / Verts, option équipes 2
   contre 2). Sur un seul appareil, ou **en ligne** (chacun sur son appareil, code à 5 caractères, spectateurs ; même

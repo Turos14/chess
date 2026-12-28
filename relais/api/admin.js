@@ -1,5 +1,5 @@
 /* API de l'admin du relais : /api/admin?a=<action> (une seule fonction Vercel), appelée par la page /admin/.
- * Actions : login, logout, me, queue, approve, refuse, publish, stats, log, live, users, user_save, user_delete (voir relais/README.md).
+ * Actions : login, logout, me, queue, approve, approve_batch, refuse, publish, stats, log, live, users, user_save, user_delete (voir relais/README.md).
  * publish (droit « edit », onglet Éditeur) : crée le ticket d'un problème (nouveau, modifié, supprimé, ou courses) et
  * l'approuve aussitôt (commentaire de Turos14) : publication sans passer par la file de modération.
  * Comptes (lib/accounts.js) : « admin » (ADMIN_PASSWORD) a tous les droits et gère seul les autres comptes ; chaque
@@ -18,12 +18,12 @@ var live = require('../lib/live.js');
 var ticket = require('../lib/ticket.js');
 
 var ACTIONS = {
-  login: 'POST', logout: 'POST', me: 'GET', queue: 'GET', approve: 'POST', refuse: 'POST', stats: 'GET', log: 'GET', live: 'GET',
+  login: 'POST', logout: 'POST', me: 'GET', queue: 'GET', approve: 'POST', approve_batch: 'POST', refuse: 'POST', stats: 'GET', log: 'GET', live: 'GET',
   users: 'GET', user_save: 'POST', user_delete: 'POST', publish: 'POST'
 };
 // Droit exigé par action ; ROOT = compte « admin » seulement ; absent = toute session valide.
 var ROOT = 'root';
-var NEED = { publish: 'edit', queue: 'mod', approve: 'mod', refuse: 'mod', stats: 'stats', log: 'log', live: 'live', users: ROOT, user_save: ROOT, user_delete: ROOT };
+var NEED = { publish: 'edit', queue: 'mod', approve: 'mod', approve_batch: 'mod', refuse: 'mod', stats: 'stats', log: 'log', live: 'live', users: ROOT, user_save: ROOT, user_delete: ROOT };
 var DAY_MS = 24 * 60 * 60 * 1000, MAX_RANGE_DAYS = 400, LOG_MAX = 500, LOG_READ = 100, LIVE_MAX = 200;
 
 function create(deps) {
@@ -186,6 +186,33 @@ function create(deps) {
     return { issue: issue, kind: kind };
   }
 
+  // Approbation d’un ticket : commentaire-marqueur (voir « approve » dans le handler) puis journal.
+  // pending : résultat de loadPending déjà chargé (optionnel). Retourne { ok } ou { ok:false, status, error }.
+  async function approveOne(number, by, pending) {
+    var p = pending || await loadPending(number);
+    if (p.error) return { ok: false, status: p.error[0], error: p.error[1] };
+    var cr = await gh('/issues/' + number + '/comments', 'POST', { body: admin.approveComment(p.kind) });
+    if (!cr.ok) {
+      var why = '';
+      try { why = (await cr.json()).message || ''; } catch (e) { /* ignore */ }
+      console.error('Commentaire d’approbation refusé sur #' + number, cr.status, why);
+      return { ok: false, status: 502, error: 'GitHub a refusé le commentaire d’approbation (HTTP ' + cr.status + (why ? ' : ' + why : '') + ').' };
+    }
+    await journal({ action: 'approve', by: by, number: number, kind: p.kind });
+    return { ok: true };
+  }
+
+  // Liste de numéros pour approve_batch : tableau de 1 à 50 entiers >= 1 (dédoublonnés), sinon null.
+  function batchNumbers(v) {
+    if (!Array.isArray(v) || !v.length || v.length > 50) return null;
+    var out = [], i;
+    for (i = 0; i < v.length; i++) {
+      if (typeof v[i] !== 'number' || v[i] % 1 !== 0 || v[i] < 1) return null;
+      if (out.indexOf(v[i]) < 0) out.push(v[i]);
+    }
+    return out.length ? out : null;
+  }
+
   // Éditeur de l'admin : ticket créé puis approuvé dans la foulée. Le ticket reste la trace (et le déclencheur) de la
   // publication ; si l'approbation échoue, il attend dans la file de modération comme une demande ordinaire.
   var PUBLISH_KINDS = ['propose', 'edit', 'delete', 'race'];
@@ -344,20 +371,27 @@ function create(deps) {
       if (action === 'publish') { var pr = await publish(readBody(req), me.name); return send(res, pr[0], pr[1]); }
 
       var body = readBody(req);
+      if (action === 'approve_batch') {
+        // Approuve plusieurs tickets d’un coup (commentaires postés en série) : les Actions GitHub
+        // traitent ensuite tout le lot en une seule fois, un seul commit et un seul déploiement
+        // (scripts/puzzle-common.js, processBatch).
+        var nums = batchNumbers(body.numbers);
+        if (!nums) return send(res, 400, { error: 'Liste de tickets invalide (de 1 à 50 numéros attendus).' });
+        var approved = [], failed = [], bi;
+        for (bi = 0; bi < nums.length; bi++) {
+          var one = await approveOne(nums[bi], me.name);
+          if (one.ok) approved.push(nums[bi]); else failed.push({ number: nums[bi], error: one.error });
+        }
+        return send(res, 200, { ok: true, approved: approved, failed: failed });
+      }
       var p = await loadPending(body.number);
       if (p.error) return send(res, p.error[0], { error: p.error[1] });
       var n = body.number;
       if (action === 'approve') {
         // Approbation par commentaire (la clé du relais ne peut pas poser d'étiquettes) : les workflows des problèmes
         // réagissent à ce marqueur, seulement s'il est écrit par Turos14 (propriétaire de la clé), voir .github/workflows/.
-        var cr = await gh('/issues/' + n + '/comments', 'POST', { body: admin.approveComment(p.kind) });
-        if (!cr.ok) {
-          var why = '';
-          try { why = (await cr.json()).message || ''; } catch (e) { /* ignore */ }
-          console.error('Commentaire d’approbation refusé sur #' + n, cr.status, why);
-          return send(res, 502, { error: 'GitHub a refusé le commentaire d’approbation (HTTP ' + cr.status + (why ? ' : ' + why : '') + ').' });
-        }
-        await journal({ action: 'approve', by: me.name, number: n, kind: p.kind });
+        var ar = await approveOne(n, me.name, p);
+        if (!ar.ok) return send(res, ar.status, { error: ar.error });
         return send(res, 200, { ok: true });
       }
       // refuse : commentaire puis fermeture « non planifié ».
