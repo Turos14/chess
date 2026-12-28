@@ -55,6 +55,7 @@
       ['ul', [
         'Les pièces de la première rangée sont placées au hasard : fous sur des cases de couleurs différentes, roi entre les deux tours. Les pions restent à leur place habituelle.',
         'Particularité de l’appli : le placement est tiré séparément pour chaque camp (Blancs et Noirs n’ont pas forcément la même disposition) et le roque est interdit pendant toute la partie.',
+        'Option « 960+ » : le 960 officiel — même placement pour les deux camps et roque autorisé (touche le roi puis sa case d’arrivée ou la tour).',
         'Toutes les autres règles (prise en passant, promotion, nulles, pendule) sont celles des échecs classiques.'
       ]],
       ['p', 'Dans le Fischer 960 officiel, les deux camps ont la même disposition en miroir et le roque existe.']

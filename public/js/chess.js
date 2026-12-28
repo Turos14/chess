@@ -610,6 +610,15 @@
     return b.back.toLowerCase() + '/pppppppp/8/8/8/8/PPPPPPPP/' + w.back + ' w - - 0 1';
   }
 
+  // Fischer 960 officiel : même placement pour les deux camps (miroir) et roque autorisé — les droits sont
+  // notés par colonne de tour (ex. « HAha »), ce que parseCastling et le moteur savent jouer.
+  function start960Official(n) {
+    var w = backRank960(n);
+    var rights = FILES.charAt(w.rooks[1]).toUpperCase() + FILES.charAt(w.rooks[0]).toUpperCase() +
+      FILES.charAt(w.rooks[1]) + FILES.charAt(w.rooks[0]);
+    return w.back.toLowerCase() + '/pppppppp/8/8/8/8/PPPPPPPP/' + w.back + ' w ' + rights + ' - 0 1';
+  }
+
   /* ---------- Éditeur de position (problèmes, aide-mémoire) ---------- */
 
   // Droits de roque déduits de la position : autorisé dès que le roi et la tour concernés sont
@@ -661,8 +670,9 @@
   function is960(fen) { var p = String(fen).split(/\s+/); return p.length > 2 && /[A-Ha-h]/.test(p[2]); }
 
   return {
-    START: START, HORDE_START: HORDE_START, RACING_START: RACING_START, Game: Game, replay: replay, perft: perft, start960: start960, is960: is960,
+    START: START, HORDE_START: HORDE_START, RACING_START: RACING_START, Game: Game, replay: replay, perft: perft, start960: start960, start960Official: start960Official, is960: is960,
     LABEL_960: 'Échecs aléatoires Fischer (960) : pièces de la 1re rangée placées au hasard, différemment pour chaque camp, sans roque',
+    LABEL_960_OFFICIAL: '960 officiel : même placement pour les deux camps, roque autorisé',
     LABEL_HORDE: 'Horde : 36 pions blancs sans roi contre l’armée noire complète — les Noirs gagnent en capturant tous les pions, les Blancs par mat',
     LABEL_RACING: 'Sprint des rois : le premier roi à atteindre la 8e rangée gagne, coups donnant échec interdits, pas de mat',
     LABEL_KOTH: 'Roi au centre : le premier roi à atteindre le centre (d4, d5, e4, e5) gagne, le mat gagne aussi',

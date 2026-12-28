@@ -68,7 +68,7 @@
     var variant = variantCtl.get();
     U.store.set('online-variant', variant);
     begin({ code: Net.newCode(), name: myName() || 'Joueur', role: 'player', color: colorSeg.get(), tc: tc.enabled ? { base: tc.w.base, inc: tc.w.inc } : null, startElo: eloStart.get(), variant: variant,
-      startFen: variant === '960' ? Chess.start960() : variant === 'horde' ? Chess.HORDE_START : variant === 'racing' ? Chess.RACING_START : null }, 'create');
+      startFen: variant === '960' ? Chess.start960() : variant === '960o' ? Chess.start960Official() : variant === 'horde' ? Chess.HORDE_START : variant === 'racing' ? Chess.RACING_START : null }, 'create');
   }
 
   function join(role) {

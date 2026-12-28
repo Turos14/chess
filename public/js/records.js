@@ -36,7 +36,7 @@
       result: res ? res.result : '*',
       reason: res ? res.reason : null,
       startFen: g.fens[fromPly],
-      variant: g.variant || (fromPly === 0 && g.startFen !== Chess.START ? '960' : null),
+      variant: g.variant || (g.chess960 ? '960o' : (fromPly === 0 && g.startFen !== Chess.START ? '960' : null)),
       partial: fromPly > 0,
       moves: moves,
       branches: []

@@ -88,6 +88,15 @@ assert(c4 && c4.san === 'O-O-O' && g3.board()[Chess.sqIndex('c8')] === 'bK' && g
 var rg = Chess.replay(g2.startFen, g2.history);
 assert.strictEqual(rg.fen(), g2.fen());
 assert(/\[Variant "Chess960"\]/.test(g2.pgn()) && /\[FEN "1r4kr/.test(g2.pgn()));
+// 960 officiel : même placement des deux camps, droits de roque par colonne de tour, roque jouable.
+assert.strictEqual(Chess.start960Official(518), 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w HAha - 0 1');
+for (var no = 0; no < 960; no += 97) {
+  var ofen = Chess.start960Official(no), orows = ofen.split('/');
+  assert.strictEqual(orows[0], orows[7].split(' ')[0].toLowerCase(), 'miroir 960 officiel n° ' + no);
+  var og = new Chess.Game(ofen);
+  assert(og.chess960, 'droits 960 reconnus n° ' + no);
+  assert(og.legalMoves().length >= 18, 'coups au départ 960 officiel n° ' + no);
+}
 assert(!/Variant/.test(new Chess.Game().pgn()));
 // Classique : un moteur peut annoncer le roque « roi sur tour » (e1h1), accepté aussi.
 var gs = new Chess.Game('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
