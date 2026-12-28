@@ -117,7 +117,14 @@
               function () { finish('1/2-1/2', 'agreement', null); });
           } });
         } else {
-          items.push({ label: 'Nouvelle partie', fn: function () { start(cfg); } });
+          items.push({ label: 'Revanche', fn: function () { start(cfg); } });
+          items.push({ label: 'Revanche, couleurs inversées', fn: function () {
+            start({
+              names: { w: cfg.names.b, b: cfg.names.w }, tc: cfg.tc,
+              view: cfg.view === 'white' ? 'black' : (cfg.view === 'black' ? 'white' : cfg.view),
+              face: cfg.face, elo: cfg.elo, startW: cfg.startB, startB: cfg.startW, variant: cfg.variant
+            });
+          } });
         }
         return items;
       },

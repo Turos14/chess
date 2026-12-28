@@ -36,6 +36,8 @@
     this.result = null;
     this.drawOffer = null;
     this.declined = 0;
+    this.rematchOffer = null;      // camp qui propose la revanche (couleurs inversées), partie terminée seulement
+    this.rematchDeclined = 0;
     this.v = 1;
     this.epoch = 0;
     this.timer = null;
@@ -106,6 +108,8 @@
       status: this.result || { over: false },
       drawOffer: this.drawOffer,
       declined: this.declined,
+      rematchOffer: this.rematchOffer,
+      rematchDeclined: this.rematchDeclined,
       chat: this.chat.viewFor(cid)
     };
   };
@@ -168,6 +172,7 @@
         case 'move': this._move(cid, color, msg); break;
         case 'resign': this._resign(color); break;
         case 'draw': this._draw(color, msg.action); break;
+        case 'rematch': this._rematch(color, msg.action); break;
         case 'chat': this._chat(cid, color, msg.text); break;
         default: break;
       }
@@ -229,6 +234,31 @@
   };
 
   // Joueurs et spectateurs peuvent écrire, même partie terminée ou en attente d'adversaire.
+  // Revanche après fin de partie : proposition, acceptation (nouvelle partie, camps échangés,
+  // même variante, même position de départ, même pendule) ou refus.
+  Room.prototype._rematch = function (color, action) {
+    if (!color) throw fail('Tu ne joues pas cette partie');
+    if (!this.result) throw fail('La partie n’est pas terminée');
+    if (!this.seats.w || !this.seats.b) throw fail('En attente de l’adversaire');
+    if (action === 'offer') {
+      if (!this.rematchOffer) { this.rematchOffer = color; this._bump(); }
+    } else if (action === 'accept') {
+      if (this.rematchOffer !== other(color)) throw fail('Aucune revanche proposée');
+      var sw = this.seats.w;
+      this.seats.w = this.seats.b; this.seats.b = sw;      // les joueurs changent de camp (nom, cid, Elo de départ et consentement suivent)
+      this.game = new Chess.Game(this.game.startFen, this.variant);
+      this.result = null;
+      this.drawOffer = null;
+      this.rematchOffer = null;
+      this.clock = { w: this.tc ? this.tc.base : 0, b: this.tc ? this.tc.base : 0, turn: 'w', since: 0, running: false };
+      clearTimeout(this.timer);
+      this.epoch++;
+      this._bump();
+    } else if (action === 'decline') {
+      if (this.rematchOffer === other(color)) { this.rematchOffer = null; this.rematchDeclined++; this._bump(); }
+    }
+  };
+
   Room.prototype._chat = function (cid, color, text) {
     var name = color ? this.seats[color].name : (this.spectators[cid] ? this.spectators[cid].name : 'Spectateur');
     var err = this.chat.post(cid, { name: name, side: color }, text);
@@ -243,6 +273,7 @@
     clearTimeout(this.timer);
     this.drawOffer = null;
     this.result = { over: true, result: result, reason: reason, winner: winner };
+    this.rematchOffer = null;
     this._bump();
   };
 

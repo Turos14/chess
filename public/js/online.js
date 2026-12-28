@@ -110,6 +110,7 @@
     var game = new Chess.Game(), st = null, clock = null, session = null;
     var opened = false, alive = true, connErr = null, myColor = null, curEpoch = -1, lastV = -1;
     var seenDeclined = null, offerPrompt = false, announced = false;
+    var seenRematchDeclined = null, rematchPrompt = false, rematchOfferedByMe = false, prevMyColor = null;
     var stat = Stats.netSession('duo');
     var chat = ChatView.create({
       g: 'duo',
@@ -177,6 +178,15 @@
             if (send({ t: 'draw', action: 'offer' })) U.toast('Nulle proposée');
           } });
         }
+        if (myColor && ctrl.getResult() && st && st.players.w && st.players.b) {
+          items.push({ label: st.rematchOffer === myColor ? 'Revanche déjà proposée' : (st.rematchOffer ? 'Accepter la revanche' : 'Revanche, couleurs inversées'),
+            fn: function () {
+              if (st.rematchOffer === myColor) return;
+              if (st.rematchOffer) { send({ t: 'rematch', action: 'accept' }); return; }
+              rematchOfferedByMe = true;
+              if (send({ t: 'rematch', action: 'offer' })) U.toast('Revanche proposée');
+            } });
+        }
         return items;
       },
       quit: function () {
@@ -227,6 +237,8 @@
       ctrl.myColor = myColor;
       ctrl.mode = myColor ? 'online' : 'spectator';
       if (first) ctrl.view.mode = myColor === 'b' ? 'black' : 'white';
+      if (prevMyColor && myColor && prevMyColor !== myColor) ctrl.view.mode = myColor === 'b' ? 'black' : 'white';   // revanche : on a changé de camp
+      prevMyColor = myColor;
       connErr = null;
       ensureOpen();
       var oldN = ctrl.game.history.length, i;
@@ -255,7 +267,14 @@
       }
       if (seenDeclined === null) seenDeclined = s.declined;
       else if (s.declined > seenDeclined) { seenDeclined = s.declined; if (myColor) U.toast('Nulle refusée'); }
+      if (seenRematchDeclined === null) seenRematchDeclined = s.rematchDeclined || 0;
+      else if ((s.rematchDeclined || 0) > seenRematchDeclined) {
+        seenRematchDeclined = s.rematchDeclined;
+        if (myColor && rematchOfferedByMe) U.toast('Revanche refusée');
+      }
+      if (!s.status || !s.status.over) rematchOfferedByMe = false;
       offer(s);
+      rematchOffer(s);
       chat.update(s.chat);
       U.store.set('online-session', { code: session.code, cid: cid, name: sess.name, role: myColor ? 'player' : 'spectator', color: myColor, tc: s.tc, lastState: s, startElo: sess.startElo, variant: s.variant || null });
       GameView.refresh();
@@ -275,6 +294,25 @@
         });
       } else if (!incoming && offerPrompt) {
         offerPrompt = false;
+        U.closeDialog();
+      }
+    }
+
+    function rematchOffer(s) {
+      var incoming = s.rematchOffer && myColor && s.rematchOffer !== myColor && s.status && s.status.over;
+      if (incoming && !rematchPrompt) {
+        rematchPrompt = true;
+        U.dialog({
+          title: 'Revanche ?',
+          text: 'Ton adversaire te propose une revanche, couleurs inversées.',
+          buttons: [
+            { label: 'Refuser', fn: function () { rematchPrompt = false; send({ t: 'rematch', action: 'decline' }); } },
+            { label: 'Accepter', primary: true, fn: function () { rematchPrompt = false; send({ t: 'rematch', action: 'accept' }); } }
+          ],
+          onclose: function () { rematchPrompt = false; }
+        });
+      } else if (!incoming && rematchPrompt) {
+        rematchPrompt = false;
         U.closeDialog();
       }
     }

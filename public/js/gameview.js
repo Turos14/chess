@@ -17,6 +17,7 @@
 
   var V = {};
   var ctrl = null, board = null, sel = -1, targets = [], timer = null, shownResult = false;
+  var hintHandle = null, hintBusy = false, hintGen = 0, hintUsed = false;   // indice moteur (locale/IA, hors Elo ensuite)
   var el = {}, lastWarn = { w: -1, b: -1 }, promoOpen = false;
   // Revue en cours de partie : n° de la position affichée (0 = départ), null = position actuelle. Pendant la revue,
   // on ne peut pas jouer (toucher l'échiquier ramène à la position actuelle) ; la partie et la pendule continuent.
@@ -107,6 +108,7 @@
     ctrl = c;
     Rec.reset();
     sel = -1; targets = []; shownResult = false; viewPly = null;
+    hintUsed = false; hintBusy = false; hintGen++;
     lastWarn = { w: -1, b: -1 };
     buildTools();
     App.show('game');
@@ -122,6 +124,9 @@
 
   V.close = function () {
     Live.closed(ctrl);
+    hintGen++;
+    if (hintHandle) { hintHandle.destroy(); hintHandle = null; }
+    hintBusy = false;
     clearInterval(timer);
     timer = null;
     U.closeDialog();
@@ -149,7 +154,42 @@
       el.chatBtn = U.button('Chat', 'tbtn', function () { if (ctrl && ctrl.chat) ctrl.chat.open(); });
       el.tools.appendChild(el.chatBtn);
     }
+    if (ctrl.mode === 'local' || ctrl.mode === 'ai') el.tools.appendChild(U.button('Indice', 'tbtn', function () { askHint(); }));
     el.tools.appendChild(U.button('Menu', 'tbtn', function () { V.menu(); }));
+  }
+
+  // Indice du moteur pour le camp au trait (locale et IA seulement, jamais en ligne) : surligne la pièce
+  // à jouer et annonce le coup en notation. La partie devient « aidée » : elle ne compte plus pour l’Elo.
+  function askHint() {
+    if (!ctrl || reviewing() || hintBusy || ctrl.getResult()) return;
+    if (!window.Engine || !Engine.supported()) { U.toast('Indice indisponible sur ce navigateur (moteur).'); return; }
+    var g = ctrl.game, gen = ++hintGen;
+    hintBusy = true;
+    U.toast('Indice en réflexion…');
+    function go(h) {
+      h.analyse(g.fen(), 900, function (ev) {
+        if (gen !== hintGen || !ctrl) return;
+        hintBusy = false;
+        if (!ev || !ev.best || !/^[a-h][1-8][a-h][1-8]/.test(ev.best)) { U.toast('Pas d’indice pour cette position.'); return; }
+        var m = /^([a-h][1-8])([a-h][1-8])([qrbn])?$/.exec(ev.best);
+        var trial = Chess.replay(g.startFen, g.history, g.variant);
+        var rec = trial && trial.move(m[1], m[2], m[3] || null);
+        if (!rec) { U.toast('Pas d’indice pour cette position.'); return; }
+        sel = Chess.sqIndex(m[1]);
+        hintUsed = true;
+        U.toast('Indice : ' + rec.san);
+        V.refresh();
+      }, g.variant);
+    }
+    if (hintHandle) { go(hintHandle); return; }
+    Engine.create(function (err, h) {
+      if (gen !== hintGen) { if (h) h.destroy(); return; }
+      hintBusy = false;
+      if (err) { U.toast(err.message); return; }
+      hintHandle = h;
+      hintBusy = true;
+      go(h);
+    });
   }
 
   /* ---------- Revue des coups précédents ---------- */
@@ -250,6 +290,7 @@
     if (el.recBtn) U.toggleClass(el.recBtn, 'recon', Rec.active());
     if (el.chatBtn) { el.chatBtn.textContent = ctrl.chat.label(); U.toggleClass(el.chatBtn, 'unread', ctrl.chat.unread() > 0); }
     tick();
+    if (!res && shownResult) shownResult = false;   // nouvelle partie (revanche en ligne) : la fin suivante sera annoncée
     if (res && !shownResult) { shownResult = true; V.gameOver(res); }
   };
 
@@ -294,10 +335,10 @@
     var text = V.resultText(res, ctrl.names);
     U.closeDialog();
     var vCode = variantOf();
-    if (ctrl.mode === 'ai' && typeof ctrl.eloAi === 'function' && vCode === 'classic') {
+    if (ctrl.mode === 'ai' && typeof ctrl.eloAi === 'function' && vCode === 'classic' && !hintUsed) {
       var ai = ctrl.eloAi();   // classique contre Hulotte : le joueur seul est classé, contre la note du niveau
       EloView.recordVsAi(ai.name, ai.oppRating, !res.winner ? 0.5 : (res.winner === ai.color ? 1 : 0), null);
-    } else if (typeof ctrl.trackElo === 'function' && ctrl.trackElo() && (vCode === 'classic' || vCode === '960')) {   // Horde, Sprint et Roi au centre : hors Elo
+    } else if (!hintUsed && typeof ctrl.trackElo === 'function' && ctrl.trackElo() && (vCode === 'classic' || vCode === '960')) {   // Horde, Sprint et Roi au centre : hors Elo
       var st = typeof ctrl.eloStart === 'function' ? ctrl.eloStart() : null;
       EloView.record(ctrl.names.w, ctrl.names.b, res.result, ctrl.mode, st && st.w, st && st.b);
     }

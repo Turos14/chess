@@ -119,7 +119,11 @@
               function () { finish(cfg.color === 'w' ? '0-1' : '1-0', 'resign', aiColor); });
           } });
         } else {
-          items.push({ label: 'Nouvelle partie', fn: function () { destroyEngine(); start(cfg); } });
+          items.push({ label: 'Revanche', fn: function () { destroyEngine(); start(cfg); } });
+          items.push({ label: 'Revanche, couleurs inversées', fn: function () {
+            destroyEngine();
+            start({ name: cfg.name, elo: cfg.elo, color: Chess.other(cfg.color), tc: cfg.tc, variant: cfg.variant });
+          } });
         }
         return items;
       },

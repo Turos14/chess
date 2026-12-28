@@ -54,6 +54,35 @@ function mk(opts) {
   assert.strictEqual(rr.state('B').moves.length, 1);
 })();
 
+// --- Revanche en ligne : offre refusée ou acceptée, les camps sont échangés, la partie repart à zéro
+(function () {
+  var x = mk({});
+  x.room.hello('A', { name: 'Alice', role: 'player', color: 'w' });
+  x.room.hello('B', { name: 'Bob', role: 'player' });
+  x.room.handle('A', { t: 'move', from: 'e2', to: 'e4' });
+  x.room.handle('B', { t: 'rematch', action: 'offer' });            // partie en cours : refusé
+  assert(/pas terminée/.test(x.last('B', 'error').message));
+  x.room.handle('B', { t: 'move', from: 'e7', to: 'e5' });
+  x.room.handle('A', { t: 'resign' });                              // les Blancs abandonnent
+  assert.strictEqual(x.state('A').status.reason, 'resign');
+  x.room.handle('B', { t: 'rematch', action: 'offer' });
+  assert.strictEqual(x.state('A').rematchOffer, 'b');
+  x.room.handle('A', { t: 'rematch', action: 'decline' });
+  assert.strictEqual(x.state('B').rematchOffer, null);
+  assert.strictEqual(x.state('B').rematchDeclined, 1);
+  x.room.handle('A', { t: 'rematch', action: 'offer' });
+  x.room.handle('B', { t: 'rematch', action: 'accept' });
+  var s = x.state('A');
+  assert.strictEqual(s.status.over, false);
+  assert.strictEqual(s.moves.length, 0);
+  assert.strictEqual(s.players.w, 'Bob');                            // camps échangés
+  assert.strictEqual(s.players.b, 'Alice');
+  assert.strictEqual(x.state('A').you, 'b');
+  assert.strictEqual(x.state('B').you, 'w');
+  x.room.handle('B', { t: 'move', from: 'e2', to: 'e4' });           // Bob est Blanc dans la revanche
+  assert.strictEqual(x.state('A').moves.length, 1);
+})();
+
 // --- Création, sièges, coups, mat
 var r = mk({ tc: { base: 60000, inc: 1000 } });
 assert(r.room.hello('A', { name: 'Alice', role: 'player', color: 'w' }));
