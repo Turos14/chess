@@ -114,4 +114,69 @@ assert(gs.move('e1', 'h1').san === 'O-O' && gs.board()[Chess.sqIndex('g1')] === 
   assert(/aucun coup/.test(Chess.setupError(pat, 'b')));
 })();
 
+// Variantes à victoire spéciale : Horde, Sprint des rois (racing), Roi au centre (koth)
+(function () {
+  function count(g, piece) { var n = 0; g.board().forEach(function (p) { if (p === piece) n++; }); return n; }
+  // Horde : 36 pions blancs sans roi, armée noire complète au trait aux Blancs.
+  var h = new Chess.Game(null, 'horde');
+  assert.strictEqual(h.startFen, Chess.HORDE_START);
+  assert.strictEqual(count(h, 'wP'), 36); assert.strictEqual(count(h, 'wK'), 0); assert.strictEqual(count(h, 'bK'), 1);
+  assert.strictEqual(h.turn(), 'w'); assert(h.legalMoves().length > 0);
+  assert(!h.inCheck());
+  // Les Noirs gagnent en capturant le dernier pion blanc.
+  var hg = new Chess.Game('8/8/8/8/8/8/k7/P7 b - - 0 1', 'horde');
+  assert(hg.move('a2', 'a1'));
+  assert.deepStrictEqual([hg.status().over, hg.status().winner, hg.status().reason], [true, 'b', 'horde']);
+  // Les Blancs gagnent par mat du roi noir (a8 pris en étau par les pions).
+  var hm = new Chess.Game('k7/PP6/PP6/8/8/8/8/8 b - - 0 1', 'horde');
+  assert.deepStrictEqual([hm.status().over, hm.status().winner, hm.status().reason], [true, 'w', 'checkmate']);
+  // Promotion d'un pion de la Horde en rangée 8.
+  var hp = new Chess.Game('7k/P7/8/8/8/8/8/8 w - - 0 1', 'horde');
+  assert(hp.move('a7', 'a8', 'q') && hp.board()[Chess.sqIndex('a8')] === 'wQ');
+  // Sans variante, un FEN sans roi blanc reste invalide.
+  assert.throws(function () { new Chess.Game('8/8/8/8/8/8/k7/P7 b - - 0 1'); });
+  // Rejouer avec la variante explicite (records, en ligne).
+  var hr = Chess.replay(Chess.HORDE_START, [{ from: 'b5', to: 'b6' }], 'horde');
+  assert(hr && hr.history.length === 1);
+
+  // Sprint des rois : rois en h2/a2 au départ, coups donnant échec interdits, roi incapturable.
+  var r = new Chess.Game(null, 'racing');
+  assert.strictEqual(r.startFen, Chess.RACING_START);
+  assert.strictEqual(Chess.sqName(r.kingSquare('w')), 'h2'); assert.strictEqual(Chess.sqName(r.kingSquare('b')), 'a2');
+  assert.strictEqual(Chess.perft(Chess.RACING_START, 1, 'racing'), 21);
+  var rc = new Chess.Game('4k3/8/8/8/8/8/4R3/4K3 w - - 0 1', 'racing');
+  assert.strictEqual(rc.move('e2', 'e7'), null);          // la tour donnerait échec en e7
+  assert(rc.move('e2', 'b2'));                            // en b2, elle n’attaque plus le roi noir : légal
+  var rk = new Chess.Game('4k3/4Q3/8/8/8/8/8/4K3 w - - 0 1', 'racing');
+  assert.strictEqual(rk.move('e7', 'e8'), null);          // capture du roi adverse interdite
+  // Arrivée du roi blanc en rangée 8, sans réponse possible du roi noir (rangée 1 bloquée par ses pions).
+  var rw = new Chess.Game('8/4K3/8/8/8/8/3pkp2/3ppp2 w - - 0 1', 'racing');
+  assert(rw.move('e7', 'e8'));
+  assert.deepStrictEqual([rw.status().over, rw.status().winner, rw.status().reason], [true, 'w', 'racing']);
+  // Même arrivée, mais le roi noir peut encore atteindre la rangée 1 : la partie continue, puis nulle si les deux y sont.
+  var rd = new Chess.Game('8/4K3/8/8/8/8/4k3/8 w - - 0 1', 'racing');
+  assert(rd.move('e7', 'e8'));
+  assert.strictEqual(rd.status().over, false);
+  assert(rd.move('e2', 'e1'));
+  assert.deepStrictEqual([rd.status().over, rd.status().winner, rd.status().reason], [true, null, 'racing']);
+  // Pas de roque : les droits éventuels d’un FEN sont ignorés en Sprint.
+  var rn = new Chess.Game('4k3/8/8/8/8/8/8/4K2R w K - 0 1', 'racing');
+  assert.strictEqual(rn.fen().split(' ')[2], '-');
+
+  // Roi au centre : le premier roi au centre gagne (mat aussi, testé par les classiques ci-dessus).
+  var k = new Chess.Game('4k3/8/8/8/8/4K3/8/8 w - - 0 1', 'koth');
+  assert(k.move('e3', 'e4'));
+  assert.deepStrictEqual([k.status().over, k.status().winner, k.status().reason], [true, 'w', 'hill']);
+  var kb = new Chess.Game('8/8/8/8/8/4k3/8/4K3 b - - 0 1', 'koth');
+  assert(kb.move('e3', 'd4'));
+  assert.deepStrictEqual([kb.status().winner, kb.status().reason], ['b', 'hill']);
+  // En classique, le même Ke4 ne termine pas la partie.
+  var kc = new Chess.Game('4k3/p7/8/8/8/4K3/P7/8 w - - 0 1');
+  assert(kc.move('e3', 'e4') && !kc.status().over);
+  // PGN : étiquette de variante.
+  assert(/\[Variant "Horde"\]/.test(new Chess.Game(null, 'horde').pgn()));
+  assert(/\[Variant "Racing Kings"\]/.test(new Chess.Game(null, 'racing').pgn()));
+  assert(/\[Variant "King of the Hill"\]/.test(new Chess.Game(null, 'koth').pgn()));
+})();
+
 console.log('OK');

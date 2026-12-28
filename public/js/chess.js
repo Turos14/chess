@@ -5,6 +5,15 @@
  * tour (« Shredder-FEN », ex : HAha) au lieu de KQkq — une FEN classique garde donc exactement les règles
  * classiques. En 960, un roque se joue « roi sur sa tour » (convention UCI, comme Stockfish) : from = case du roi,
  * to = case de la tour ; Game.move accepte aussi la case d'arrivée du roi quand ce n'est pas un coup de roi normal.
+ * Variantes à victoire spéciale (Chess.Game(fen, variant), règles façon Lichess) :
+ *  - 'horde' : 36 pions blancs sans roi contre l’armée noire complète ; les Noirs gagnent en capturant tous
+ *    les pions blancs, les Blancs par mat du roi noir. Les Blancs jouent en premier.
+ *  - 'racing' (Sprint des rois) : toutes les pièces sur les rangs 1-2, rois en a2 (Noirs) et h2 (Blancs) ;
+ *    le premier roi à atteindre la rangée opposée gagne (l’adversaire a un coup pour y arriver aussi : nulle) ;
+ *    les coups donnant échec sont interdits et le roi ne peut pas être capturé.
+ *  - 'koth' (Roi au centre) : placement classique ; le premier roi à atteindre d4, d5, e4 ou e5 gagne,
+ *    et le mat gagne aussi.
+ * Sans variante : règles classiques (le 960 vient de la notation des droits de roque dans la FEN).
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -13,6 +22,9 @@
   'use strict';
 
   var START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  var HORDE_START = 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1';
+  var RACING_START = '8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1';
+  var VARIANT_NAMES = { horde: 'Horde', racing: 'Racing Kings', koth: 'King of the Hill' };
   var FILES = 'abcdefgh';
   var KN = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
   var KG = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
@@ -25,7 +37,7 @@
 
   /* ---------- FEN ---------- */
 
-  function parseFen(fen) {
+  function parseFen(fen, variant) {
     var parts = String(fen).replace(/^\s+|\s+$/g, '').split(/\s+/);
     if (parts.length < 4) throw new Error('FEN invalide');
     var rows = parts[0].split('/');
@@ -50,7 +62,8 @@
       }
       if (n !== 8) throw new Error('FEN invalide');
     }
-    if (kings.w !== 1 || kings.b !== 1) throw new Error('FEN invalide');
+    // En Horde, les Blancs n’ont pas de roi (leurs pions doivent tous être capturés pour perdre).
+    if (variant === 'horde' ? (kings.w !== 0 || kings.b !== 1) : (kings.w !== 1 || kings.b !== 1)) throw new Error('FEN invalide');
     var cr = parseCastling(board, parts[2]);
     return {
       board: board,
@@ -272,12 +285,19 @@
     pos.turn = other(us);
   }
 
-  function legal(pos) {
+  function legal(pos, variant) {
     var list = pseudo(pos), out = [], us = pos.turn, them = other(us), i;
     for (i = 0; i < list.length; i++) {
+      if (list[i].cap && list[i].cap.charAt(1) === 'K') continue;   // un roi ne se prend jamais
       var np = clonePos(pos);
       applyMove(np, list[i]);
-      if (!attacked(np.board, findKing(np.board, us), them)) out.push(list[i]);
+      if (variant === 'racing') {
+        // Sprint des rois : les coups qui mettent le roi adverse en échec sont interdits (y compris
+        // arriver à côté de lui) ; son propre roi peut rester attaqué, il n’y a pas d’échec à parer.
+        if (!attacked(np.board, findKing(np.board, them), us)) out.push(list[i]);
+      } else if (variant === 'horde' && us === 'w') {
+        out.push(list[i]);   // pas de roi blanc : rien à parer
+      } else if (!attacked(np.board, findKing(np.board, us), them)) out.push(list[i]);
     }
     return out;
   }
@@ -331,8 +351,10 @@
 
   /* ---------- Partie ---------- */
 
-  function Game(fen) {
-    this.pos = parseFen(fen || START);
+  function Game(fen, variant) {
+    this.variant = (variant === 'horde' || variant === 'racing' || variant === 'koth') ? variant : null;
+    this.pos = parseFen(fen || (this.variant === 'horde' ? HORDE_START : this.variant === 'racing' ? RACING_START : START), this.variant);
+    if (this.variant === 'racing') this.pos.castling = { wK: false, wQ: false, bK: false, bQ: false };   // pas de roque en Sprint des rois
     this.chess960 = this.pos.c960;
     this.startFen = fenOf(this.pos);
     this.history = [];
@@ -349,7 +371,7 @@
   Game.prototype.lastMove = function () { return this.history.length ? this.history[this.history.length - 1] : null; };
 
   Game.prototype.legalMoves = function () {
-    if (!this._legal) this._legal = legal(this.pos);
+    if (!this._legal) this._legal = legal(this.pos, this.variant);
     return this._legal;
   };
 
@@ -371,22 +393,65 @@
   };
 
   Game.prototype.inCheck = function () {
-    return attacked(this.pos.board, findKing(this.pos.board, this.pos.turn), other(this.pos.turn));
+    var k = findKing(this.pos.board, this.pos.turn);
+    return k >= 0 && attacked(this.pos.board, k, other(this.pos.turn));   // pas de roi (Horde blanche) : jamais en échec
   };
 
   Game.prototype.kingSquare = function (color) { return findKing(this.pos.board, color); };
+
+  // Victoire spéciale d’une variante, ou null si la partie continue de ce côté-là. Sprint des rois :
+  // un roi arrivé sur la rangée opposée ne gagne pas tout de suite si l’adversaire, au trait, peut encore
+  // y amener le sien — il a ce coup de réponse ; s’il y arrive aussi, nulle.
+  function variantEnd(g) {
+    var pos = g.pos, v = g.variant, s, wk, bk;
+    function win(color, reason) { return { over: true, result: color === 'w' ? '1-0' : '0-1', reason: reason, winner: color }; }
+    if (v === 'horde') {
+      var hasW = false, hasB = false;
+      for (s = 0; s < 64; s++) {
+        if (!pos.board[s]) continue;
+        if (pos.board[s].charAt(0) === 'w') hasW = true; else hasB = true;
+      }
+      if (!hasW) return win('b', 'horde');       // tous les pions blancs capturés
+      if (!hasB) return win('w', 'horde');
+      return null;
+    }
+    wk = findKing(pos.board, 'w'); bk = findKing(pos.board, 'b');
+    if (v === 'koth') {
+      if (wk === 27 || wk === 28 || wk === 35 || wk === 36) return win('w', 'hill');   // d5, e5, d4, e4
+      if (bk === 27 || bk === 28 || bk === 35 || bk === 36) return win('b', 'hill');
+      return null;
+    }
+    if (v === 'racing') {
+      var wGoal = wk >= 0 && wk < 8, bGoal = bk >= 56;   // rangée 8 pour les Blancs, rangée 1 pour les Noirs
+      if (wGoal && bGoal) return { over: true, result: '1/2-1/2', reason: 'racing', winner: null };
+      if (!wGoal && !bGoal) return null;
+      var goal = wGoal ? 'w' : 'b', opp = other(goal);
+      if (pos.turn !== opp) return win(goal, 'racing');   // l’adversaire a déjà répondu sans y arriver, ou ne peut plus
+      var lm = g.legalMoves(), i;
+      for (i = 0; i < lm.length; i++) {
+        if (lm[i].piece === opp + 'K' && (opp === 'w' ? lm[i].to < 8 : lm[i].to >= 56)) return null;   // coup de réponse possible
+      }
+      return win(goal, 'racing');
+    }
+    return null;
+  }
 
   Game.prototype.status = function () {
     if (this._status) return this._status;
     var st = { over: false, result: '*', reason: null, winner: null };
     var pos = this.pos, i, n = 0;
+    var vend = variantEnd(this);
+    if (vend) {
+      this._status = vend;
+      return vend;
+    }
     if (!this.legalMoves().length) {
       st.over = true;
-      if (this.inCheck()) {
+      if (this.variant !== 'racing' && this.inCheck()) {
         st.reason = 'checkmate'; st.winner = other(pos.turn);
         st.result = st.winner === 'w' ? '1-0' : '0-1';
       } else { st.reason = 'stalemate'; st.result = '1/2-1/2'; }
-    } else if (insufficient(pos.board)) {
+    } else if (!this.variant && insufficient(pos.board)) {
       st.over = true; st.reason = 'insufficient'; st.result = '1/2-1/2';
     } else {
       var key = this.keys[this.keys.length - 1];
@@ -454,7 +519,8 @@
       ['Black', meta.Black || 'Noirs'],
       ['Result', result]
     ];
-    if (this.chess960) tags.push(['Variant', 'Chess960']);
+    if (this.variant) tags.push(['Variant', VARIANT_NAMES[this.variant]]);
+    else if (this.chess960) tags.push(['Variant', 'Chess960']);
     if (this.startFen !== START) { tags.push(['SetUp', '1']); tags.push(['FEN', this.startFen]); }
     var head = '', i;
     for (i = 0; i < tags.length; i++) head += '[' + tags[i][0] + ' "' + String(tags[i][1]).replace(/"/g, "'") + '"]\n';
@@ -479,17 +545,17 @@
   };
 
   // Rejoue une liste de coups [{from,to,promo}] depuis une position. Retourne null si un coup est illégal.
-  function replay(startFen, moves) {
-    var g = new Game(startFen || START), i;
+  function replay(startFen, moves, variant) {
+    var g = new Game(startFen || null, variant), i;
     for (i = 0; i < moves.length; i++) {
       if (!g.move(moves[i].from, moves[i].to, moves[i].promo)) return null;
     }
     return g;
   }
 
-  function perft(fen, depth) {
+  function perft(fen, depth, variant) {
     function go(pos, d) {
-      var list = legal(pos);
+      var list = legal(pos, variant);
       if (d === 1) return list.length;
       var n = 0, i;
       for (i = 0; i < list.length; i++) {
@@ -499,7 +565,7 @@
       }
       return n;
     }
-    return go(parseFen(fen), depth);
+    return go(parseFen(fen, variant), depth);
   }
 
   // Valeur matérielle classique (pion=1 … dame=9, roi non compté) : {w, b, diff (blancs - noirs)}
@@ -594,8 +660,11 @@
   function is960(fen) { var p = String(fen).split(/\s+/); return p.length > 2 && /[A-Ha-h]/.test(p[2]); }
 
   return {
-    START: START, Game: Game, replay: replay, perft: perft, start960: start960, is960: is960,
+    START: START, HORDE_START: HORDE_START, RACING_START: RACING_START, Game: Game, replay: replay, perft: perft, start960: start960, is960: is960,
     LABEL_960: 'Échecs aléatoires Fischer (960) : pièces de la 1re rangée placées au hasard, différemment pour chaque camp, sans roque',
+    LABEL_HORDE: 'Horde : 36 pions blancs sans roi contre l’armée noire complète — les Noirs gagnent en capturant tous les pions, les Blancs par mat',
+    LABEL_RACING: 'Sprint des rois : le premier roi à atteindre la rangée opposée gagne, coups donnant échec interdits, pas de mat',
+    LABEL_KOTH: 'Roi au centre : le premier roi à atteindre le centre (d4, d5, e4, e5) gagne, le mat gagne aussi',
     sqName: sqName, sqIndex: sqIndex, other: other, parseFen: parseFen, material: material,
     boardToFen: boardToFen, setupError: setupError
   };
