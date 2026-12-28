@@ -7,8 +7,8 @@
   'use strict';
 
   var MODES = ['local', 'ai', 'online', 'spectator', 'multi_local', 'multi_online'];
-  var VARIANTS = ['classic', '960', 'yalta', 'cross4'];
-  var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi'];
+  var VARIANTS = ['classic', '960', 'yalta', 'cross4', 'horde', 'racing', 'koth'];
+  var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'horde', 'racing', 'hill'];
   var GROUPS = ['duo', 'multi', 'race'];
   var EVENTS = {
     app_open: {},

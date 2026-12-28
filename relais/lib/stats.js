@@ -12,8 +12,8 @@ var GAMES = ['duo', 'multi', 'race'];
 // Événements autorisés et, pour chacun, les seules propriétés lues (avec leurs valeurs permises).
 var EVENTS = {
   app_open: {},
-  game_start: { m: MODES, 'var': ['classic', '960', 'yalta', 'cross4'] },
-  game_end: { m: MODES, r: ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi'] },
+  game_start: { m: MODES, 'var': ['classic', '960', 'yalta', 'cross4', 'horde', 'racing', 'koth'] },
+  game_end: { m: MODES, r: ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'horde', 'racing', 'hill'] },
   puzzle_open: {},
   puzzle_solved: {},
   online_ok: { role: ['host', 'guest'], g: GAMES },

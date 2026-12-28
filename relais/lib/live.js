@@ -5,10 +5,11 @@
 'use strict';
 
 var MODES = ['local', 'ai', 'online', 'multi_local', 'multi_online', 'race'];
-var VARS = ['classic', '960', 'yalta', 'cross4', 'race'];
-var TWO_MODES = ['local', 'ai', 'online'];            // parties à deux (chess.js) : variantes classic / 960
+var VARS = ['classic', '960', 'yalta', 'cross4', 'horde', 'racing', 'koth', 'race'];
+var TWO_MODES = ['local', 'ai', 'online'];            // parties à deux (chess.js) : classic / 960 / horde / racing / koth
+var TWO_VARS = ['classic', '960', 'horde', 'racing', 'koth'];
 var MULTI_MODES = ['multi_local', 'multi_online'];    // parties à plusieurs : variantes yalta / cross4
-var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'quit'];
+var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'quit', 'horde', 'racing', 'hill'];
 // Course de problèmes : aucun coup, seulement la phase, les réglages et des scores anonymes (voir parseRace)
 var RACE_PHASES = ['lobby', 'countdown', 'run', 'over'];
 var RACE_DURATIONS = [60, 120, 180, 300];
@@ -40,7 +41,7 @@ function parse(data) {
   var multi = MULTI_MODES.indexOf(data.m) >= 0;
   var vr = data['var'];
   if (typeof vr !== 'string' || VARS.indexOf(vr) < 0) return { error: 'Variante invalide.' };
-  if (vr === 'race' || (multi ? (vr !== 'yalta' && vr !== 'cross4') : (vr !== 'classic' && vr !== '960'))) return { error: 'Variante incompatible avec le mode.' };
+  if (vr === 'race' || (multi ? (vr !== 'yalta' && vr !== 'cross4') : TWO_VARS.indexOf(vr) < 0)) return { error: 'Variante incompatible avec le mode.' };
 
   if (!Array.isArray(data.mv) || data.mv.length > MAX_MOVES) return { error: 'Liste de coups invalide.' };
   var mv = [], i, s;
@@ -51,7 +52,7 @@ function parse(data) {
   }
   var game = { m: data.m, 'var': vr, mv: mv };
 
-  if (vr === '960' && data.sf !== undefined) {
+  if ((vr === '960' || vr === 'horde' || vr === 'racing') && data.sf !== undefined) {
     if (typeof data.sf !== 'string' || !FEN_RE.test(data.sf)) return { error: 'Position de départ invalide.' };
     game.sf = data.sf;
   }

@@ -16,6 +16,13 @@
   R.active = function () { return !!recording; };
   R.count = function () { return load().length; };
 
+  // Variante à victoire spéciale d’un enregistrement (les anciens enregistrements n’en ont pas :
+  // le 960 se rejoue alors depuis sa FEN de départ, sans paramètre).
+  function recVariant(rec) {
+    var v = rec && rec.variant;
+    return (v === 'horde' || v === 'racing' || v === 'koth') ? v : null;
+  }
+
   function build(ctrl, fromPly, res) {
     var g = ctrl.game;
     var moves = g.history.slice(fromPly).map(function (m) {
@@ -29,6 +36,7 @@
       result: res ? res.result : '*',
       reason: res ? res.reason : null,
       startFen: g.fens[fromPly],
+      variant: g.variant || (fromPly === 0 && g.startFen !== Chess.START ? '960' : null),
       partial: fromPly > 0,
       moves: moves,
       branches: []
@@ -95,6 +103,7 @@
       var main = U.el('div', 'main');
       main.appendChild(U.el('div', 'ititle', r.white + ' – ' + r.black));
       main.appendChild(U.el('div', 'isub', U.fmtDate(r.date) + ' · ' + r.moves.length + ' coups · ' + resultLabel(r) +
+        (U.variantLabel(r.variant) ? ' · ' + U.variantLabel(r.variant) : '') +
         (r.partial ? ' · à partir d’une position' : '') + (r.mode === 'online' ? ' · en ligne' : '') +
         (r.branches && r.branches.length ? ' · ' + r.branches.length + ' branche' + (r.branches.length > 1 ? 's' : '') : '')));
       U.on(main, 'click', function () { R.openReplay(r.id); });
@@ -144,7 +153,7 @@
 
   function rebuildLine() {
     rv.lineMoves = activeMoves();
-    var g = Chess.replay(rv.rec.startFen, rv.lineMoves);
+    var g = Chess.replay(rv.rec.startFen, rv.lineMoves, recVariant(rv.rec));
     rv.fens = g ? g.fens : [rv.rec.startFen];
     buildMoveList();
   }
@@ -172,7 +181,7 @@
     var rec = null, list = load(), i;
     for (i = 0; i < list.length; i++) if (list[i].id === id) rec = list[i];
     if (!rec) return;
-    var g = Chess.replay(rec.startFen, rec.moves);
+    var g = Chess.replay(rec.startFen, rec.moves, recVariant(rec));
     if (!g) { U.toast('Partie illisible'); return; }
     if (!rec.branches) rec.branches = [];
     cancelEdit();
@@ -292,7 +301,7 @@
     if (edit || rv.branchId) return;
     if (Coach.busy()) { U.toast('Attends la fin de l’analyse de Hulotte (ou arrête-la).'); return; }
     var fromPly = rv.ply;
-    var g = Chess.replay(rv.rec.startFen, rv.rec.moves.slice(0, fromPly));
+    var g = Chess.replay(rv.rec.startFen, rv.rec.moves.slice(0, fromPly), recVariant(rv.rec));
     if (!g) { U.toast('Position illisible.'); return; }
     edit = { fromPly: fromPly, branchId: null, game: g, moves: [], ai: 'none', engineHandle: null, thinking: false, destroyed: false };
     editSel = -1;
@@ -305,7 +314,7 @@
     if (edit || !b) return;
     if (Coach.busy()) { U.toast('Attends la fin de l’analyse de Hulotte (ou arrête-la).'); return; }
     var baseMoves = rv.rec.moves.slice(0, b.fromPly).concat(b.moves);
-    var g = Chess.replay(rv.rec.startFen, baseMoves);
+    var g = Chess.replay(rv.rec.startFen, baseMoves, recVariant(rv.rec));
     if (!g) { U.toast('Branche illisible.'); return; }
     edit = { fromPly: b.fromPly, branchId: b.id, game: g, moves: b.moves.slice(), ai: 'none', engineHandle: null, thinking: false, destroyed: false };
     editSel = -1;
@@ -401,7 +410,7 @@
         if (!aiPlays(g.turn())) { renderEdit(); return; }     // camp retiré à l'IA pendant sa réflexion
         if (!mv) { U.toast('Hulotte n’a pas trouvé de coup.'); renderEdit(); return; }
         playEditMove(mv.from, mv.to, mv.promo);
-      });
+      }, recVariant(rv.rec));
     }
     if (edit.engineHandle) { go(); return; }
     if (!Engine.supported()) { edit.thinking = false; edit.ai = 'none'; U.toast('Hulotte est indisponible sur ce navigateur (Web Worker).'); renderEdit(); return; }
@@ -467,7 +476,7 @@
       }, 1200);
     });
     U.on(U.$('rv-pgn'), 'click', function () {
-      var g = Chess.replay(rv.rec.startFen, rv.rec.moves);
+      var g = Chess.replay(rv.rec.startFen, rv.rec.moves, recVariant(rv.rec));
       var text = g.pgn({ White: rv.rec.white, Black: rv.rec.black, Result: rv.rec.result });
       var ta = U.el('textarea', 'pgn');
       ta.value = text; ta.readOnly = true;

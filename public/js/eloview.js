@@ -20,12 +20,23 @@
     return r;
   };
 
+  // Partie classique contre Hulotte : met à jour le seul joueur humain, contre la note du niveau choisi.
+  V.recordVsAi = function (name, oppRating, score, startRating) {
+    var db = load();
+    var r = Elo.applyVsFixed(db, name, oppRating, score, 'ai', null, startRating);
+    if (r.applied) {
+      save(db);
+      U.toast('Elo — ' + r.player.name + ' ' + r.player.after + ' (' + (r.player.delta >= 0 ? '+' : '') + r.player.delta + ') · vs Hulotte (' + r.oppRating + ')');
+    }
+    return r;
+  };
+
   V.render = function () {
     var box = U.$('elo-list');
     U.clear(box);
     var list = Elo.list(load());
     if (!list.length) {
-      box.appendChild(U.el('p', 'hint center', 'Aucune partie comptabilisée pour l’instant. Dans une partie locale ou en ligne, donne un nom différent à chaque joueur (pas seulement « Blancs »/« Noirs ») pour activer le classement.'));
+      box.appendChild(U.el('p', 'hint center', 'Aucune partie comptabilisée pour l’instant. Dans une partie locale ou en ligne, donne un nom différent à chaque joueur (pas seulement « Blancs »/« Noirs ») pour activer le classement ; en classique contre Hulotte, donne ton nom pour jouer pour ton classement.'));
       return;
     }
     list.forEach(function (p, i) {
@@ -70,7 +81,7 @@
   };
 
   function scoreLabel(s) { return s === 1 ? 'Victoire' : (s === 0 ? 'Défaite' : 'Nulle'); }
-  function modeLabel(m) { return m === 'manual' ? 'saisie manuelle' : (m === 'online' ? 'en ligne' : (m === 'local' ? 'locale' : null)); }
+  function modeLabel(m) { return m === 'manual' ? 'saisie manuelle' : (m === 'online' ? 'en ligne' : (m === 'local' ? 'locale' : (m === 'ai' ? 'contre Hulotte' : null))); }
 
   // Reconstruit la courbe (du plus ancien au plus récent) à partir de l'historique (stocké du plus récent au plus ancien).
   // L'historique est borné : au-delà de 30 parties, le premier point n'est plus la note de départ réelle (1200) mais

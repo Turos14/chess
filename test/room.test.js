@@ -5,7 +5,7 @@ function mk(opts) {
   var inbox = {};
   var t = { now: 1000000 };
   var room = new Room({
-    code: 'ABCDE', tc: opts && opts.tc, restore: opts && opts.restore, startFen: opts && opts.startFen,
+    code: 'ABCDE', tc: opts && opts.tc, restore: opts && opts.restore, startFen: opts && opts.startFen, variant: opts && opts.variant,
     now: function () { return t.now; },
     send: function (cid, msg) { (inbox[cid] = inbox[cid] || []).push(msg); }
   });
@@ -29,6 +29,29 @@ function mk(opts) {
   var y = mk({ restore: { state: s } });
   assert.strictEqual(y.room.game.startFen, fen);
   assert.strictEqual(y.room.game.fen(), x.room.game.fen());
+})();
+
+// --- Variantes Horde / Sprint des rois / Roi au centre : variante diffusée, survit à la bascule, coups des règles appliqués côté hôte
+(function () {
+  var x = mk({ variant: 'horde' });
+  x.room.hello('A', { name: 'Alice', role: 'player', color: 'w' });
+  x.room.hello('B', { name: 'Bob', role: 'player' });
+  assert.strictEqual(x.state('A').variant, 'horde');
+  assert.strictEqual(x.state('A').startFen, 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1');
+  x.room.handle('A', { t: 'move', from: 'b5', to: 'b6' });   // pion de la Horde
+  assert.strictEqual(x.state('B').moves.length, 1);
+  var y = mk({ restore: { state: x.state('B') } });
+  assert.strictEqual(y.room.variant, 'horde');
+  assert.strictEqual(y.room.game.fen(), x.room.game.fen());
+
+  var rr = mk({ variant: 'racing', startFen: '4k3/8/8/8/8/8/4R3/4K3 w - - 0 1' });
+  rr.room.hello('A', { name: 'Alice', role: 'player', color: 'w' });
+  rr.room.hello('B', { name: 'Bob', role: 'player' });
+  rr.room.handle('A', { t: 'move', from: 'e2', to: 'e7' });   // donnerait échec : illégal en Sprint des rois
+  assert(/illégal/.test(rr.last('A', 'error').message));
+  assert.strictEqual(rr.state('A').moves.length, 0);
+  rr.room.handle('A', { t: 'move', from: 'e2', to: 'b2' });
+  assert.strictEqual(rr.state('B').moves.length, 1);
 })();
 
 // --- Création, sièges, coups, mat

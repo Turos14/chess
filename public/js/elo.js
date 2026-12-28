@@ -75,6 +75,25 @@
     };
   }
 
+  // Partie contre Hulotte (IA) en classique : seul le joueur humain est classé, contre la note fixe du
+  // niveau choisi (Hulotte n’a pas de classement propre, pas d’entrée « Hulotte » dans la base).
+  // score : 1 / 0.5 / 0 du point de vue du joueur. Retourne { applied:false } si le nom n’est pas éligible.
+  function applyVsFixed(db, name, oppRating, score, mode, now, startRating) {
+    var nm = trim(name);
+    if (!nm || ANON.hasOwnProperty(nm)) return { applied: false };
+    now = now == null ? new Date().getTime() : now;
+    var opp = clampStart(oppRating);
+    var p = getOrCreate(db, nm, startRating);
+    var s = score === 1 ? 1 : (score === 0 ? 0 : 0.5);
+    var delta = Math.round(kFactor(p.games) * (s - expected(p.rating, opp)));
+    var before = p.rating;
+    p.rating += delta; p.games++;
+    if (s === 1) p.wins++; else if (s === 0) p.losses++; else p.draws++;
+    p.history.unshift({ date: now, opponent: 'Hulotte (' + opp + ')', score: s, delta: delta, rating: p.rating, mode: mode || null });
+    if (p.history.length > HISTORY_MAX) p.history.length = HISTORY_MAX;
+    return { applied: true, player: { name: p.name, before: before, after: p.rating, delta: delta }, oppRating: opp };
+  }
+
   function list(db) {
     var out = [], k;
     for (k in db.players) if (db.players.hasOwnProperty(k)) out.push(db.players[k]);
@@ -87,6 +106,6 @@
   return {
     DEFAULT_RATING: DEFAULT_RATING, MIN_RATING: MIN_RATING, MAX_RATING: MAX_RATING,
     kFactor: kFactor, expected: expected, eligible: eligible,
-    newDb: newDb, apply: apply, list: list, player: player, key: key
+    newDb: newDb, apply: apply, applyVsFixed: applyVsFixed, list: list, player: player, key: key
   };
 });

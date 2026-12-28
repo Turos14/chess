@@ -2,7 +2,7 @@
  * Réseau : net.js (WebRTC/PeerJS, l'hôte peut être remplacé), règles et pendule : room.js (côté hôte). */
 (function () {
   'use strict';
-  var form, colorSeg, eloStart, c960Box, active = null;
+  var form, colorSeg, eloStart, variantCtl, active = null;
 
   function setError(msg) { U.$('on-error').textContent = msg || ''; }
   function myName() { return U.$('on-name').value.replace(/^\s+|\s+$/g, ''); }
@@ -17,10 +17,14 @@
     colorSeg = U.segmented(U.$('on-color'), [
       { v: 'w', label: 'Blancs' }, { v: 'b', label: 'Noirs' }, { v: 'r', label: 'Au hasard' }
     ], U.store.get('online-color', 'r'));
-    c960Box = U.checkbox(Chess.LABEL_960, !!U.store.get('online-960', false));
-    U.$('on-960').appendChild(c960Box);
+    variantCtl = U.variantControl(U.$('on-960'),
+      U.store.get('online-variant', null) || (U.store.get('online-960', false) ? '960' : 'classic'),
+      function (v) {   // Horde, Sprint et Roi au centre ne comptent pas pour l’Elo
+        if (eloBox) { var off = U.variantNoElo(v); eloBox.input.disabled = off; eloBox.style.opacity = off ? '0.5' : ''; }
+      });
     form = new TimeForm(U.$('on-tf'), { key: 'tc-online', allowNone: true, defaults: { on: true, wMin: 10 } });
     var eloBox = U.checkbox('Enregistrer mes parties pour le classement Elo (noms différents requis)', U.store.get('online-elo', true), function (v) { U.store.set('online-elo', v); });
+    if (U.variantNoElo(variantCtl.get())) { eloBox.input.disabled = true; eloBox.style.opacity = '0.5'; }
     U.$('on-elo').appendChild(eloBox);
     eloStart = EloView.startField(U.$('on-name'), 'Mon Elo (' + Elo.DEFAULT_RATING + ')');
     U.$('on-elo-start').appendChild(eloStart.el);
@@ -61,8 +65,10 @@
     saveName();
     var tc = form.get();
     U.store.set('online-color', colorSeg.get());
-    U.store.set('online-960', c960Box.input.checked);
-    begin({ code: Net.newCode(), name: myName() || 'Joueur', role: 'player', color: colorSeg.get(), tc: tc.enabled ? { base: tc.w.base, inc: tc.w.inc } : null, startElo: eloStart.get(), startFen: c960Box.input.checked ? Chess.start960() : null }, 'create');
+    var variant = variantCtl.get();
+    U.store.set('online-variant', variant);
+    begin({ code: Net.newCode(), name: myName() || 'Joueur', role: 'player', color: colorSeg.get(), tc: tc.enabled ? { base: tc.w.base, inc: tc.w.inc } : null, startElo: eloStart.get(), variant: variant,
+      startFen: variant === '960' ? Chess.start960() : variant === 'horde' ? Chess.HORDE_START : variant === 'racing' ? Chess.RACING_START : null }, 'create');
   }
 
   function join(role) {
@@ -143,7 +149,8 @@
         if (st) {
           if (!st.players.w || !st.players.b) s += ' · en attente d’un adversaire';
           else if (st.tc) s += ' · ' + TimeForm.describe({ w: st.tc, b: st.tc });
-          if (st.startFen && st.startFen !== Chess.START) s += ' · Fischer 960';
+          var vl = U.variantLabel(st.variant) || (st.startFen && st.startFen !== Chess.START ? 'Fischer 960' : '');
+          if (vl) s += ' · ' + vl;
           if (st.spectators) s += ' · ' + st.spectators + ' spectateur' + (st.spectators > 1 ? 's' : '');
           if (st.drawOffer && st.drawOffer === myColor) s += ' · nulle proposée';
         }
@@ -190,7 +197,7 @@
 
     function rebuild() {
       if (!st) return;
-      var g = Chess.replay(st.startFen || Chess.START, st.moves);
+      var g = Chess.replay(st.startFen || Chess.START, st.moves, st.variant);
       if (g) ctrl.game = g;
       GameView.refresh();
     }
@@ -223,9 +230,9 @@
       connErr = null;
       ensureOpen();
       var oldN = ctrl.game.history.length, i;
-      // La position de départ (Fischer 960) n'est connue qu'avec le 1er état reçu de l'hôte.
-      if (!sameMoves(s.moves) || ctrl.game.startFen !== new Chess.Game(s.startFen || null).startFen) {
-        var g = Chess.replay(s.startFen || Chess.START, s.moves);
+      // La position de départ (Fischer 960, Horde…) n'est connue qu'avec le 1er état reçu de l'hôte.
+      if (!sameMoves(s.moves) || ctrl.game.startFen !== new Chess.Game(s.startFen || null, s.variant).startFen) {
+        var g = Chess.replay(s.startFen || Chess.START, s.moves, s.variant);
         if (g) ctrl.game = g;
       } else {
         for (i = ctrl.game.history.length; i < s.moves.length; i++) ctrl.game.move(s.moves[i].from, s.moves[i].to, s.moves[i].promo);
@@ -250,7 +257,7 @@
       else if (s.declined > seenDeclined) { seenDeclined = s.declined; if (myColor) U.toast('Nulle refusée'); }
       offer(s);
       chat.update(s.chat);
-      U.store.set('online-session', { code: session.code, cid: cid, name: sess.name, role: myColor ? 'player' : 'spectator', color: myColor, tc: s.tc, lastState: s, startElo: sess.startElo });
+      U.store.set('online-session', { code: session.code, cid: cid, name: sess.name, role: myColor ? 'player' : 'spectator', color: myColor, tc: s.tc, lastState: s, startElo: sess.startElo, variant: s.variant || null });
       GameView.refresh();
     }
 
@@ -297,7 +304,7 @@
 
     session = new Net.Session({
       code: sess.code, cid: cid, name: sess.name, role: sess.role, color: sess.color, tc: sess.tc || null,
-      startElo: sess.startElo, mode: mode, lastState: sess.lastState || null, share: Live.enabled,
+      startElo: sess.startElo, variant: sess.variant || (sess.lastState && sess.lastState.variant) || null, mode: mode, lastState: sess.lastState || null, share: Live.enabled,
       frozen: function () { return clock ? { w: clock.get('w'), b: clock.get('b') } : null; },
       on: {
         state: apply,

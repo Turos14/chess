@@ -93,4 +93,32 @@ r = Elo.apply(db, 'A', 'B', '1-0', null, 1, Elo.MIN_RATING, Elo.MAX_RATING);
 assert.strictEqual(r.w.before, Elo.MIN_RATING);
 assert.strictEqual(r.b.before, Elo.MAX_RATING);
 
+// Partie classique contre Hulotte : seul le joueur est classé, contre la note fixe du niveau choisi
+db = Elo.newDb();
+r = Elo.applyVsFixed(db, 'Alice', 1200, 1, 'ai', 1000);
+assert.strictEqual(r.applied, true);
+assert.strictEqual(r.player.before, 1200); assert.strictEqual(r.player.delta, 20); assert.strictEqual(r.player.after, 1220);
+assert.strictEqual(r.oppRating, 1200);
+assert.strictEqual(Object.keys(db.players).length, 1);              // pas d’entrée « Hulotte » dans la base
+var pa = Elo.player(db, 'Alice');
+assert.strictEqual(pa.games, 1); assert.strictEqual(pa.wins, 1);
+assert.strictEqual(pa.history[0].opponent, 'Hulotte (1200)');
+assert.strictEqual(pa.history[0].mode, 'ai');
+// Défaite contre un niveau plus fort : petite baisse ; nulle contre plus fort : gain
+r = Elo.applyVsFixed(db, 'Alice', 1600, 0, 'ai', 2000);
+assert(r.player.delta < 0 && r.player.before === 1220);
+var before = Elo.player(db, 'Alice').rating;
+r = Elo.applyVsFixed(db, 'Alice', 1600, 0.5, 'ai', 3000);
+assert(r.player.delta > 0 && r.player.after > before);
+// Nom anonyme ou vide : rien n’est appliqué
+assert.strictEqual(Elo.applyVsFixed(db, 'Blancs', 1200, 1, 'ai', 4000).applied, false);
+assert.strictEqual(Elo.applyVsFixed(db, '', 1200, 1, 'ai', 4000).applied, false);
+assert.strictEqual(Elo.player(db, 'Alice').games, 3);
+// Note du niveau invalide : repli sur 1200 ; note de départ du joueur seulement à sa création
+db = Elo.newDb();
+r = Elo.applyVsFixed(db, 'New', 'nimporte quoi', 0.5, 'ai', 1000, 1500);
+assert.strictEqual(r.oppRating, 1200); assert.strictEqual(r.player.before, 1500);
+r = Elo.applyVsFixed(db, 'New', 1200, 1, 'ai', 2000, 999);
+assert.strictEqual(r.player.before !== 999, true);
+
 console.log('elo OK');

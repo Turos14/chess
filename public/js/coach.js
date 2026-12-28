@@ -26,8 +26,13 @@
   function $(id) { return U.$(id); }
   function names() { return st.hooks.names(); }
 
+  function recVariant(rec) {
+    var v = rec && rec.variant;
+    return (v === 'horde' || v === 'racing' || v === 'koth') ? v : null;
+  }
+
   function positions(rec) {
-    var g = Chess.replay(rec.startFen, rec.moves);
+    var g = Chess.replay(rec.startFen, rec.moves, recVariant(rec));
     return g ? g.fens : [rec.startFen];
   }
 
@@ -45,7 +50,7 @@
 
   function compute() {
     var evals = stored(st.rec);
-    st.result = evals ? Analysis.analyse(st.rec.startFen, st.rec.moves, evals) : null;
+    st.result = evals ? Analysis.analyse(st.rec.startFen, st.rec.moves, evals, recVariant(st.rec)) : null;
   }
 
   C.open = function (rec, hooks) {
@@ -107,7 +112,7 @@
     }
     function next() {
       if (run.stopped) { finish(false); return; }
-      while (run.i < n && (evals[run.i] || new Chess.Game(fens[run.i]).status().over)) run.i++;
+      while (run.i < n && (evals[run.i] || new Chess.Game(fens[run.i], recVariant(rec)).status().over)) run.i++;
       if (run.i >= n) { finish(true); return; }
       progress();
       run.handle.analyse(fens[run.i], ANALYSIS_MS, function (ev) {
@@ -115,7 +120,7 @@
         evals[run.i] = ev || { cp: 0, best: null };
         run.i++;
         next();
-      });
+      }, recVariant(rec));
     }
     Engine.create(function (err, h) {
       if (run.stopped) { if (h) h.destroy(); return; }

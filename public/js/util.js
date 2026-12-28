@@ -342,6 +342,36 @@
     return { get: function () { return cur; }, set: function (v) { cur = v; paint(); } };
   };
 
+  // Choix de la variante de partie (classique, 960, Horde, Sprint des rois, Roi au centre) :
+  // boutons segmentés + ligne d’explication qui suit la sélection. wrap reçoit les deux éléments ;
+  // retourne le contrôle {get,set} du segmenté (set rafraîchit aussi l’explication).
+  U.variantControl = function (wrap, value, onchange) {
+    var hint = U.el('p', 'hint');
+    var segBox = U.el('div');
+    wrap.appendChild(segBox); wrap.appendChild(hint);
+    function paintHint(v) {
+      hint.textContent = v === '960' ? Chess.LABEL_960 : v === 'horde' ? Chess.LABEL_HORDE :
+        v === 'racing' ? Chess.LABEL_RACING : v === 'koth' ? Chess.LABEL_KOTH : '';
+    }
+    var seg = U.segmented(segBox, [
+      { v: 'classic', label: 'Classique' }, { v: '960', label: '960' }, { v: 'horde', label: 'Horde' },
+      { v: 'racing', label: 'Sprint' }, { v: 'koth', label: 'Centre' }
+    ], value || 'classic', function (v) { paintHint(v); if (onchange) onchange(v); });
+    paintHint(seg.get());
+    return { get: function () { return seg.get(); }, set: function (v) { seg.set(v); paintHint(seg.get()); } };
+  };
+
+  // Partie neuve pour un code de variante des écrans de réglage ('960', 'horde', 'racing', 'koth', sinon classique).
+  U.gameForVariant = function (v) {
+    if (v === '960') return new Chess.Game(Chess.start960());
+    if (v === 'horde' || v === 'racing' || v === 'koth') return new Chess.Game(null, v);
+    return new Chess.Game();
+  };
+  U.variantLabel = function (v) {
+    return { '960': 'Fischer 960', horde: 'Horde', racing: 'Sprint des rois', koth: 'Roi au centre' }[v] || '';
+  };
+  U.variantNoElo = function (v) { return v === 'horde' || v === 'racing' || v === 'koth'; };
+
   U.soundControl = function (container) {
     var seg = U.segmented(container, [
       { v: 'silent', label: 'Silencieux' },

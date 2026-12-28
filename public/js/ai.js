@@ -1,9 +1,10 @@
 /* Partie contre l'IA (Stockfish, calibré approximativement sur l'Elo visé — voir engineStrength.js).
- * L'IA ne compte jamais pour le classement Elo (trackElo renvoie toujours false) : la note du joueur sert
- * seulement à régler la force du moteur, dans un seul sens, elle n'est jamais modifiée par ces parties. */
+ * Classement Elo : en classique uniquement, la partie compte pour le joueur humain, contre la note du
+ * niveau choisi (Hulotte n’a pas de classement) — voir Elo.applyVsFixed. En 960, Horde, Sprint des rois
+ * et Roi au centre, aucune partie contre l’IA ne compte. */
 (function () {
   'use strict';
-  var form, colorSeg, eloInput, nameInput, c960Box, cfgSaved;
+  var form, colorSeg, eloInput, nameInput, variantCtl, cfgSaved;
 
   function init() {
     cfgSaved = U.store.get('ai-cfg', { name: '', color: 'w' });
@@ -22,8 +23,7 @@
     colorSeg = U.segmented(U.$('ai-color'), [
       { v: 'w', label: 'Blancs' }, { v: 'b', label: 'Noirs' }, { v: 'r', label: 'Au hasard' }
     ], cfgSaved.color || 'w');
-    c960Box = U.checkbox(Chess.LABEL_960, !!cfgSaved.c960);
-    U.$('ai-960').appendChild(c960Box);
+    variantCtl = U.variantControl(U.$('ai-960'), cfgSaved.variant || (cfgSaved.c960 ? '960' : 'classic'));
     form = new TimeForm(U.$('ai-tf'), { key: 'tc-ai', allowNone: true, defaults: { on: false } });
     U.soundControl(U.$('ai-sound'));
 
@@ -34,14 +34,14 @@
       var elo = Math.round(Number(eloInput.value));
       if (!isFinite(elo)) elo = Elo.DEFAULT_RATING;
       elo = Math.min(Elo.MAX_RATING, Math.max(Elo.MIN_RATING, elo));
-      var cfg = { name: nameInput.value.replace(/^\s+|\s+$/g, '') || 'Vous', elo: elo, color: color, tc: form.get(), c960: c960Box.input.checked };
-      U.store.set('ai-cfg', { name: cfg.name, color: colorSeg.get(), c960: cfg.c960 });
+      var cfg = { name: nameInput.value.replace(/^\s+|\s+$/g, '') || 'Vous', elo: elo, color: color, tc: form.get(), variant: variantCtl.get() };
+      U.store.set('ai-cfg', { name: cfg.name, color: colorSeg.get(), variant: cfg.variant });
       start(cfg);
     });
   }
 
   function start(cfg) {
-    var game = new Chess.Game(cfg.c960 ? Chess.start960() : null);
+    var game = U.gameForVariant(cfg.variant);
     var clock = cfg.tc.enabled ? new ChessClock(cfg.tc) : null;
     var over = null, paused = false, thinking = false, destroyed = false, engineHandle = null;
     var aiColor = Chess.other(cfg.color);
@@ -84,9 +84,11 @@
       onClockTick: function () {
         if (clock && !over) { var f = clock.check(); if (f) flag(f); }
       },
-      trackElo: function () { return false; },
+      // Classique contre Hulotte : comptabilisée pour le joueur (s’il a donné son nom), contre la note du niveau.
+      trackElo: function () { return cfg.variant !== '960' && !U.variantNoElo(cfg.variant) && cfg.name !== 'Vous'; },
+      eloAi: function () { return { name: cfg.name, oppRating: cfg.elo, color: cfg.color }; },
       head: function () {
-        var s = 'Contre Hulotte (' + cfg.elo + ')' + (cfg.c960 ? ' · Fischer 960' : '') + ' · ' + TimeForm.describe(cfg.tc) + (paused ? ' · PAUSE' : '');
+        var s = 'Contre Hulotte (' + cfg.elo + ')' + (U.variantLabel(cfg.variant) ? ' · ' + U.variantLabel(cfg.variant) : '') + ' · ' + TimeForm.describe(cfg.tc) + (paused ? ' · PAUSE' : '');
         return thinking ? s + ' · Hulotte réfléchit…' : s;
       },
       status: function (color) {
@@ -154,6 +156,27 @@
       if (engineHandle) { engineHandle.destroy(); engineHandle = null; }
     }
 
+    // Repli des variantes (Horde, Sprint, Roi au centre) si le moteur ne renvoie rien d’exploitable ou
+    // un coup illégal dans ces règles : meilleur coup légal immédiat (gain par la variante, capture,
+    // avancée du roi en Sprint / arrivée au centre en Roi au centre). Jamais de partie bloquée.
+    function fallbackMove() {
+      var lm = game.legalMoves(), best = null, bestScore = -1e9, i;
+      for (i = 0; i < lm.length; i++) {
+        var t = Chess.replay(game.startFen, game.history, game.variant);
+        if (!t || !t.move(lm[i].from, lm[i].to, lm[i].promo)) continue;
+        var st = t.status(), score;
+        if (st.over) score = st.winner === aiColor ? 10000 : (st.winner ? -10000 : 0);
+        else {
+          var m = Chess.material(t.board());
+          score = (aiColor === 'w' ? m.diff : -m.diff) * 10 + (lm[i].cap ? 2 : 0);
+          if (game.variant === 'racing' && lm[i].piece === aiColor + 'K') score += (aiColor === 'w' ? 7 - (lm[i].to >> 3) : (lm[i].to >> 3)) * 3;
+          if (game.variant === 'koth' && lm[i].piece === aiColor + 'K' && (lm[i].to === 27 || lm[i].to === 28 || lm[i].to === 35 || lm[i].to === 36)) score += 10000;
+        }
+        if (score > bestScore) { bestScore = score; best = lm[i]; }
+      }
+      return best;
+    }
+
     function askEngine() {
       if (destroyed || over || game.turn() !== aiColor) return;
       thinking = true;
@@ -162,14 +185,17 @@
         engineHandle.bestMove(game.fen(), function (mv) {
           if (destroyed || over) return;
           thinking = false;
-          if (!mv) { U.toast('Hulotte n’a pas trouvé de coup.'); GameView.refresh(); return; }
           if (clock && clock.check()) { flag(clock.flagged); return; }
-          var rec = game.move(mv.from, mv.to, mv.promo);
-          if (!rec) { U.toast('Coup de Hulotte refusé (incohérence du moteur).'); GameView.refresh(); return; }
+          var rec = mv && game.move(mv.from, mv.to, mv.promo);
+          if (!rec && game.variant) {
+            var fb = fallbackMove();
+            if (fb) rec = game.move(fb.from, fb.to, fb.promo ? fb.promo.toLowerCase() : null);
+          }
+          if (!rec) { U.toast('Hulotte n’a pas trouvé de coup.'); GameView.refresh(); return; }
           U.fx('move');
           afterMove();
           GameView.refresh();
-        });
+        }, game.variant);
       }
       if (engineHandle) { go(); return; }
       Engine.create(function (err, h) {

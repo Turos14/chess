@@ -113,7 +113,7 @@
     }
     res = ctrl.getResult ? ctrl.getResult() : null;
     var tc = ctrl.clock && ctrl.clock.cfg && ctrl.clock.cfg.w ? ctrl.clock.cfg.w : null;
-    return LiveData.buildTwo({ gid: d.gid, mode: d.mode, variant: g.startFen && g.startFen !== Chess.START ? '960' : 'classic',
+    return LiveData.buildTwo({ gid: d.gid, mode: d.mode, variant: g.variant || (g.startFen && g.startFen !== Chess.START ? '960' : 'classic'),
       startFen: g.startFen, history: g.history, tc: tc, result: res, quit: quit });
   }
 

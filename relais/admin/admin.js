@@ -450,8 +450,8 @@
   // ---------- statistiques ----------
   var L = {
     m: { local: 'Local', ai: 'Contre l’IA', online: 'En ligne', spectator: 'Spectateur', multi_local: 'À plusieurs (local)', multi_online: 'À plusieurs en ligne' },
-    'var': { classic: 'Classique', '960': 'Fischer 960', yalta: 'Yalta (3 joueurs)', cross4: 'Croix (4 joueurs)' },
-    r: { checkmate: 'Échec et mat', stalemate: 'Pat', insufficient: 'Matériel insuffisant', repetition: 'Répétition', fifty: 'Règle des 50 coups', resign: 'Abandon', timeout: 'Temps écoulé', agreement: 'Accord mutuel (nulle)', multi: 'Fin à plusieurs' },
+    'var': { classic: 'Classique', '960': 'Fischer 960', yalta: 'Yalta (3 joueurs)', cross4: 'Croix (4 joueurs)', horde: 'Horde', racing: 'Sprint des rois', koth: 'Roi au centre' },
+    r: { checkmate: 'Échec et mat', stalemate: 'Pat', insufficient: 'Matériel insuffisant', repetition: 'Répétition', fifty: 'Règle des 50 coups', resign: 'Abandon', timeout: 'Temps écoulé', agreement: 'Accord mutuel (nulle)', multi: 'Fin à plusieurs', horde: 'Tous les pions capturés', racing: 'Roi arrivé', hill: 'Roi au centre' },
     b: { chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox', safari: 'Safari', opera: 'Opera', samsung: 'Samsung Internet', other: 'Autre' },
     o: { windows: 'Windows', mac: 'macOS', linux: 'Linux', android: 'Android', ios: 'iOS / iPadOS', other: 'Autre' },
     pwa: { '1': 'Appli installée', '0': 'Navigateur' },
@@ -803,7 +803,8 @@
   var MEDALS = ['🥇', '🥈', '🥉'];
   var LIVE_STATES = [['all', 'Toutes'], ['running', 'En cours'], ['done', 'Terminées']];
   var END_R = { checkmate: 'Échec et mat', stalemate: 'Pat', insufficient: 'Matériel insuffisant', repetition: 'Triple répétition', fifty: 'Règle des 50 coups',
-    resign: 'Abandon', timeout: 'Temps écoulé', agreement: 'Accord mutuel', multi: 'Fin de partie à plusieurs', quit: 'Partie quittée' };
+    resign: 'Abandon', timeout: 'Temps écoulé', agreement: 'Accord mutuel', multi: 'Fin de partie à plusieurs', quit: 'Partie quittée',
+    horde: 'Tous les pions capturés', racing: 'Roi arrivé à la rangée opposée', hill: 'Roi au centre' };
   var OUT_R = { mate: 'mat', stalemate: 'pat', resign: 'abandon', king: 'roi pris' };
   var CAMP_CLASS = ['c0', 'c1', 'c2', 'c3'];
 
@@ -835,7 +836,7 @@
     if (!window.Chess) return fail;
     var list = (g.mv || []).map(String), game, start;
     try {
-      game = new window.Chess.Game(g.sf || undefined);
+      game = new window.Chess.Game(g.sf || undefined, (g.var === 'horde' || g.var === 'racing' || g.var === 'koth') ? g.var : undefined);
       start = window.Chess.parseFen(game.startFen);
     } catch (e) { fail.error = 'Position de départ illisible.'; return fail; }
     var boards = [game.board().slice()], moves = [], tokens = [], bad = null;

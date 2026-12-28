@@ -5,6 +5,8 @@
   var Engine = {};
   var MOVE_RE = /^([a-h][1-8])([a-h][1-8])([qrbn])?$/;
   var UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/, PV_MAX = 10;
+  // Variantes de l’appli (chess.js) -> nom UCI du moteur ; absent = échecs classiques (« chess »).
+  var UCI_VARIANT = { horde: 'horde', racing: 'racingkings', koth: 'kingofthehill' };
 
   Engine.supported = function () { return typeof window.Worker !== 'undefined'; };
 
@@ -57,7 +59,7 @@
 
   // fen : position actuelle à jouer. cb(move) : move = {from, to, promo} (promo en minuscule ou null), ou
   // cb(null) si le moteur n'a renvoyé aucun coup exploitable (ne devrait arriver qu'en cas d'erreur du moteur).
-  Handle.prototype.bestMove = function (fen, cb) {
+  Handle.prototype.bestMove = function (fen, cb, variant) {
     if (this.destroyed) { cb(null); return; }
     var self = this, p = this.params, candidates = [], done = false;
     this._onLine = function (line) {
@@ -81,6 +83,9 @@
     };
     // Roques 960 : le moteur doit lire les droits de roque par colonne et annoncer « roi sur tour » (e1h1),
     // ce que Chess.Game.move accepte. Réglé à chaque coup d'après la FEN (une même poignée peut servir aux deux).
+    // Variantes Horde / Sprint / Roi au centre : le moteur les joue nativement (UCI_Variant), sinon il
+    // proposerait des coups illégaux dans ces règles (échec en Sprint, roi blanc absent en Horde).
+    this.worker.postMessage('setoption name UCI_Variant value ' + (UCI_VARIANT[variant] || 'chess'));
     this.worker.postMessage('setoption name UCI_Chess960 value ' + (Chess.is960(fen) ? 'true' : 'false'));
     this.worker.postMessage('position fen ' + fen);
     this.worker.postMessage('go movetime ' + EngineStrength.moveTime());
@@ -90,7 +95,7 @@
   // trait, best = meilleur coup UCI, pv = variante principale (coups UCI, PV_MAX au plus) ; cb(null) si le moteur ne
   // renvoie rien d'exploitable. Sert à l'analyse de partie
   // (coach.js) ; setStrength doit être rappelé avant de rejouer contre la poignée.
-  Handle.prototype.analyse = function (fen, ms, cb) {
+  Handle.prototype.analyse = function (fen, ms, cb, variant) {
     if (this.destroyed) { cb(null); return; }
     var self = this, score = null, done = false;
     this._onLine = function (line) {
@@ -113,6 +118,7 @@
     };
     this.worker.postMessage('setoption name Skill Level value 20');
     this.worker.postMessage('setoption name MultiPV value 1');
+    this.worker.postMessage('setoption name UCI_Variant value ' + (UCI_VARIANT[variant] || 'chess'));
     this.worker.postMessage('setoption name UCI_Chess960 value ' + (Chess.is960(fen) ? 'true' : 'false'));
     this.worker.postMessage('position fen ' + fen);
     this.worker.postMessage('go movetime ' + ms);

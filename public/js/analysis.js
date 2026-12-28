@@ -53,20 +53,21 @@
   function uciOf(m) { return m.from + m.to + (m.promo || ''); }
 
   // Meilleur coup UCI -> SAN dans la position fen ('' si illisible).
-  function uciToSan(fen, uci) {
+  function uciToSan(fen, uci, variant) {
     var m = /^([a-h][1-8])([a-h][1-8])([qrbn])?$/.exec(uci || '');
     if (!m) return '';
     var g;
-    try { g = new Chess.Game(fen); } catch (e) { return ''; }
+    try { g = new Chess.Game(fen, variant); } catch (e) { return ''; }
     var rec = g.move(m[1], m[2], m[3] || null);
     return rec ? rec.san : '';
   }
 
   // Score d'une position : finale évaluée directement, sinon celle du moteur ; null si inconnue.
-  function positionScore(fen, ev) {
-    var g = new Chess.Game(fen), st = g.status(), turn = g.turn();
+  function positionScore(fen, ev, variant) {
+    var g = new Chess.Game(fen, variant), st = g.status(), turn = g.turn();
     if (st.over) {
       if (st.reason === 'checkmate') return { white: turn === 'w' ? -MATE_CP : MATE_CP, mateFor: Chess.other(turn), over: true };
+      if (st.winner) return { white: st.winner === 'w' ? MATE_CP : -MATE_CP, mateFor: st.winner, over: true };   // victoire de variante (Horde, Sprint, centre)
       return { white: 0, over: true };
     }
     if (!ev) return null;
@@ -76,13 +77,13 @@
   // startFen, moves [{from,to,promo,san}], evals (voir en tête) ->
   // {moves:[{ply (1 = 1er coup), color, san, cls, loss, bestSan, before, after (chances de gain des Blancs), + contexte}],
   //  curve:[chances de gain des Blancs par position], accuracy:{w,b}, counts:{w:{cls:n}, b:{…}}, keyPlies:[ply…], complete}
-  function analyse(startFen, moves, evals) {
-    var g = new Chess.Game(startFen || Chess.START), fens = [g.fens[0]], i;
+  function analyse(startFen, moves, evals, variant) {
+    var g = new Chess.Game(startFen || null, variant), fens = [g.fens[0]], i;
     for (i = 0; i < moves.length; i++) {
       if (!g.move(moves[i].from, moves[i].to, moves[i].promo)) break;
       fens.push(g.fens[g.fens.length - 1]);
     }
-    var scores = fens.map(function (f, k) { return positionScore(f, evals[k]); });
+    var scores = fens.map(function (f, k) { return positionScore(f, evals[k], variant); });
     var curve = scores.map(function (s, k) { return s ? winPct(s.white) : (k > 0 && scores[k - 1] ? winPct(scores[k - 1].white) : 50); });
     var out = [], acc = { w: [], b: [] }, counts = { w: {}, b: {} }, complete = true;
     for (i = 0; i < fens.length - 1; i++) {
@@ -91,7 +92,7 @@
         ply: i + 1, color: color, san: g.history[i].san, cls: null, loss: 0, bestSan: '', before: curve[i], after: curve[i + 1],
         // Contexte pour les explications de comment() : positions, coup (et le précédent), évaluations du moteur
         fenBefore: fens[i], fenAfter: fens[i + 1], move: g.history[i], prev: i > 0 ? g.history[i - 1] : null,
-        evBefore: evals[i] || null, evAfter: evals[i + 1] || null,
+        evBefore: evals[i] || null, evAfter: evals[i + 1] || null, variant: variant || null,
         cpBefore: b ? b.white : null, cpAfter: a ? a.white : null
       };
       if (!b || !a) { complete = false; out.push(info); continue; }
@@ -104,7 +105,7 @@
       var missedMate = b.mateFor === color && a.mateFor !== color && !a.over;
       info.loss = Math.round(loss * 10) / 10;
       info.cls = classify(loss, isBest, missedMate);
-      if (!isBest && best) info.bestSan = uciToSan(fens[i], best);
+      if (!isBest && best) info.bestSan = uciToSan(fens[i], best, variant);
       acc[color].push(moveAccuracy(loss));
       counts[color][info.cls] = (counts[color][info.cls] || 0) + 1;
       out.push(info);
@@ -177,9 +178,9 @@
   }
 
   // Rejoue une variante UCI depuis fen (max coups) : {sans, game, taken {w:[pièces blanches prises], b:[…]}, mate}
-  function playLine(fen, pv, max) {
+  function playLine(fen, pv, max, variant) {
     var g, out = { sans: [], game: null, taken: { w: [], b: [] }, mate: false, fen: fen };
-    try { g = new Chess.Game(fen); } catch (e) { return out; }
+    try { g = new Chess.Game(fen, variant); } catch (e) { return out; }
     out.game = g;
     for (var k = 0; k < (pv || []).length && k < max; k++) {
       var m = /^([a-h][1-8])([a-h][1-8])([qrbn])?$/.exec(pv[k]);
@@ -247,10 +248,10 @@
     var ev = m.evAfter;
     if (!ev || !ev.pv || !ev.pv.length) return '';
     if (ev.mate != null && ev.mate > 0) {
-      var ml = playLine(m.fenAfter, ev.pv, Math.min(2 * ev.mate - 1, 9));
+      var ml = playLine(m.fenAfter, ev.pv, Math.min(2 * ev.mate - 1, 9), m.variant);
       return cap1(opp) + ' peut ' + (ev.mate === 1 ? 'mater tout de suite : ' : 'forcer le mat en ' + ev.mate + ' coups : ') + lineText(m.fenAfter, ml.sans) + '.';
     }
-    var line = playLine(m.fenAfter, ev.pv, PLY_LINE), bal = balance(line, m.color, pending(m, true, line));
+    var line = playLine(m.fenAfter, ev.pv, PLY_LINE, m.variant), bal = balance(line, m.color, pending(m, true, line));
     if (!line.sans.length) return '';
     var first = line.game && line.game.history[0], hang = '';
     if (first && first.cap && first.to === m.move.to && !m.move.castle) {
@@ -268,10 +269,10 @@
   function betterMove(m, who) {
     var ev = m.evBefore;
     if (!ev || !m.bestSan) return '';
-    var line = playLine(m.fenBefore, ev.pv && ev.pv.length ? ev.pv : [ev.best], PLY_LINE);
+    var line = playLine(m.fenBefore, ev.pv && ev.pv.length ? ev.pv : [ev.best], PLY_LINE, m.variant);
     var txt = 'Il fallait jouer ' + m.bestSan;
     if (ev.mate != null && ev.mate > 0) {
-      var ml = playLine(m.fenBefore, ev.pv, Math.min(2 * ev.mate - 1, 9));
+      var ml = playLine(m.fenBefore, ev.pv, Math.min(2 * ev.mate - 1, 9), m.variant);
       return txt + ', qui ' + (ev.mate === 1 ? 'matait tout de suite.' : 'forçait le mat : ' + lineText(m.fenBefore, ml.sans) + '.');
     }
     var bal = balance(line, m.color, pending(m, false, line)), b0 = line.game && line.game.history[0];
@@ -318,10 +319,10 @@
     var ev = m.evBefore;
     if (!ev || !ev.pv || ev.pv.length < 2) return '';
     if (ev.mate != null && ev.mate > 0) {
-      var ml = playLine(m.fenBefore, ev.pv, Math.min(2 * ev.mate - 1, 9));
+      var ml = playLine(m.fenBefore, ev.pv, Math.min(2 * ev.mate - 1, 9), m.variant);
       return ' Il mène au mat : ' + lineText(m.fenBefore, ml.sans) + '.';
     }
-    var line = playLine(m.fenBefore, ev.pv, PLY_LINE), bal = balance(line, m.color, pending(m, false, line));
+    var line = playLine(m.fenBefore, ev.pv, PLY_LINE, m.variant), bal = balance(line, m.color, pending(m, false, line));
     if (bal.net >= 1 && bal.won.length) {
       return ' L’idée : ' + lineText(m.fenBefore, line.sans) + ', et ' + who + ' gagne ' + pieceList(bal.won) +
         (bal.lost.length ? ' contre ' + pieceList(bal.lost) : '') + '.';

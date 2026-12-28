@@ -10,8 +10,8 @@
   'use strict';
 
   var MODES = ['local', 'ai', 'online', 'multi_local', 'multi_online', 'race'];
-  var VARIANTS = ['classic', '960', 'yalta', 'cross4', 'race'];
-  var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'quit'];
+  var VARIANTS = ['classic', '960', 'yalta', 'cross4', 'horde', 'racing', 'koth', 'race'];
+  var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'quit', 'horde', 'racing', 'hill'];
   // Course de problèmes (raceroom.js)
   var RACE_PHASES = ['lobby', 'countdown', 'run', 'over'];
   var RACE_DURATIONS = [60, 120, 180, 300];
@@ -64,14 +64,15 @@
     return { v: 1, gid: gid, m: m, 'var': vr };
   }
 
-  // Partie à deux (chess.js). opts : {gid, mode:'local'|'ai'|'online', variant:'classic'|'960', startFen, history:[{from,to,promo}],
-  // tc:{base,inc}|null, result:{reason, winner}|null, quit:bool}. null si le corps ne peut pas être valide (ex. trop de coups).
+  // Partie à deux (chess.js). opts : {gid, mode:'local'|'ai'|'online', variant:'classic'|'960'|'horde'|'racing'|'koth',
+  // startFen, history:[{from,to,promo}], tc:{base,inc}|null, result:{reason, winner}|null, quit:bool}.
+  // null si le corps ne peut pas être valide (ex. trop de coups).
   function buildTwo(opts) {
-    var vr = opts.variant === '960' ? '960' : 'classic';
+    var vr = (opts.variant === 'horde' || opts.variant === 'racing' || opts.variant === 'koth') ? opts.variant : (opts.variant === '960' ? '960' : 'classic');
     if (opts.mode !== 'local' && opts.mode !== 'ai' && opts.mode !== 'online') return null;
     var b = bodyBase(opts.gid, opts.mode, vr), mv = [], h = opts.history || [], i, s;
     if (!b || h.length > MAX_MOVES) return null;
-    if (vr === '960' && typeof opts.startFen === 'string' && FEN_RE.test(opts.startFen)) b.sf = opts.startFen;
+    if (vr !== 'classic' && vr !== 'koth' && typeof opts.startFen === 'string' && FEN_RE.test(opts.startFen)) b.sf = opts.startFen;
     for (i = 0; i < h.length; i++) {
       s = String(h[i].from) + String(h[i].to) + promoLetter(h[i].promo);
       if (!UCI_RE.test(s)) return null;

@@ -35,7 +35,7 @@ orange signalent les écarts avec les règles officielles (FIDE), à expliquer a
 
 <div class="toc">
   <div>1. Échecs classiques</div><div>2. Fins de partie et nulles</div><div>3. Pendule</div>
-  <div>4. Fischer 960 (version de l'appli)</div><div>5. Échecs à 3 (Yalta)</div><div>6. Échecs à 4</div>
+  <div>4. Fischer 960 (version de l'appli)</div><div>4 bis. Horde</div><div>4 ter. Sprint des rois</div><div>4 quater. Roi au centre</div><div>5. Échecs à 3 (Yalta)</div><div>6. Échecs à 4</div>
   <div>7. Parties en ligne</div><div>8. Règles du chat</div><div>9. Classement Elo</div>
   <div>10. Parties contre Hulotte (IA)</div><div>11. Problèmes</div><div>11 bis. Course de problèmes</div><div>12. Mise en place</div>
 </div>
@@ -127,6 +127,43 @@ en renommant l'option « 960 libre, sans roque ».</div>
 </div>
 
 <div class="sec">
+<h2>4 bis. Horde</h2>
+<ul>
+  <li>Les Blancs n'ont pas de roi : <b>36 pions</b> (les trois premières rangées, plus b5, c5, f5 et g5). Les Noirs ont
+    leur armée complète en placement classique. Les Blancs jouent en premier.</li>
+  <li>Les Noirs gagnent en <b>capturant tous les pions blancs</b> ; les Blancs gagnent par <b>mat du roi noir</b>.</li>
+  <li>Pions et roi noir se déplacent comme aux échecs classiques (promotion comprise). Pas de roque pour les Blancs
+    (sans roi) ; les Noirs roquent normalement. Pas de nulle pour « matériel insuffisant ».</li>
+  <li>Ne compte pas pour le classement Elo.</li>
+</ul>
+</div>
+
+<div class="sec">
+<h2>4 ter. Sprint des rois (Racing Kings)</h2>
+<ul>
+  <li>Toutes les pièces commencent sur les rangs 1-2 : roi blanc en h2, roi noir en a2, dames aux coins opposés,
+    pas de rangée de pions habituelle.</li>
+  <li>Le premier roi à atteindre <b>la rangée opposée</b> gagne ; si le roi adverse peut y arriver dès le coup suivant,
+    la partie est <b>nulle</b>.</li>
+  <li><b>Pas d'échec</b> : les coups qui mettent le roi adverse en échec sont interdits (y compris arriver juste à
+    côté de lui), le roi ne peut pas être capturé, pas de mat ni de pat (sans coup légal : nulle). Pas de roque.</li>
+  <li>Les pions avancent vers la rangée opposée et s'y promeuvent, comme aux échecs classiques.</li>
+  <li>Ne compte pas pour le classement Elo.</li>
+</ul>
+</div>
+
+<div class="sec">
+<h2>4 quater. Roi au centre (King of the Hill)</h2>
+<ul>
+  <li>Placement et déplacements des échecs classiques (roque, prise en passant et promotion inclus).</li>
+  <li>Le premier roi à atteindre une des quatre cases centrales (<b>d4, d5, e4, e5</b>) gagne immédiatement ;
+    <b>l'échec et mat gagne aussi</b>.</li>
+  <li>Pas de nulle pour « matériel insuffisant » : un roi seul peut toujours marcher vers le centre.</li>
+  <li>Ne compte pas pour le classement Elo.</li>
+</ul>
+</div>
+
+<div class="sec">
 <h2>5. Échecs à 3 (Yalta)</h2>
 <ul>
   <li>Trois joueurs : Blancs, Noirs, Rouges, sur un échiquier hexagonal de 96 cases ; chacun a 4 rangées de 8 colonnes
@@ -209,8 +246,10 @@ participant » (filtrage sur l'appareil qui reçoit). Afficher les règles de co
 <ul>
   <li>Calculé <b>sur chaque appareil</b> (non partagé) pour les noms de joueurs suivis ; note de départ <b>1200</b>
     (une autre note de départ peut être déclarée à la première partie).</li>
-  <li>Comptent : les parties locales et en ligne entre deux <b>noms différents</b>, terminées (résultat connu).
-    Les échecs à plusieurs et les parties contre l'IA ne comptent jamais.</li>
+  <li>Comptent : les parties locales et en ligne entre deux <b>noms différents</b>, terminées (résultat connu),
+    classiques et Fischer 960, et les parties <b>classiques contre Hulotte</b> (pour le joueur, contre la note
+    du niveau choisi). Les échecs à plusieurs, le 960 et les nouvelles variantes contre l'IA, la Horde,
+    le Sprint des rois et le Roi au centre ne comptent jamais.</li>
   <li>Variation selon l'expérience du joueur : facteur K = <b>40</b> pour moins de 20 parties, <b>30</b> de 20 à 39,
     <b>20</b> ensuite. Battre un joueur mieux classé rapporte plus de points.</li>
 </ul>
@@ -223,7 +262,8 @@ participant » (filtrage sur l'appareil qui reçoit). Afficher les règles de co
     en cours de partie.</li>
   <li>L'IA réfléchit 1 à 2 secondes par coup. Sous ~1300, elle joue volontairement des coups imparfaits pour rester
     battable.</li>
-  <li>Ces parties ne modifient <b>jamais</b> le classement Elo.</li>
+  <li>En <b>classique</b>, ces parties comptent pour le classement Elo du joueur (contre la note du niveau choisi,
+    Hulotte n'a pas de classement) ; en 960, Horde, Sprint des rois et Roi au centre, elles ne comptent pas.</li>
   <li>Analyse « Hulotte » des parties enregistrées : chaque coup reçoit une appréciation (meilleur coup, imprécision,
     erreur, gaffe…) et une précision par joueur. Ce sont des indications, pas des règles.</li>
 </ul>

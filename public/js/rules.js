@@ -59,6 +59,32 @@
       ]],
       ['p', 'Dans le Fischer 960 officiel, les deux camps ont la même disposition en miroir et le roque existe.']
     ] },
+    { id: 'horde', title: 'Horde', blocks: [
+      ['ul', [
+        'Les Blancs n’ont pas de roi : 36 pions, sur les trois premières rangées et en b5, c5, f5 et g5. Les Noirs ont leur armée complète (roi, dame, tours, fous, cavaliers et 8 pions), placement classique. Les Blancs jouent en premier.',
+        'Les Noirs gagnent en capturant tous les pions blancs. Les Blancs gagnent en mettant le roi noir échec et mat.',
+        'Les pions blancs se déplacent et se promeuvent comme aux échecs classiques ; le roi noir doit parer les échecs comme d’habitude. Sans roi, les Blancs ne peuvent pas être en échec : un pion bloqué ne bouge simplement pas.',
+        'Pas de roque pour les Blancs (pas de roi) ; les Noirs roquent normalement. Côté nombre de pièces, la partie ne se termine jamais par « matériel insuffisant » : les pions restants peuvent toujours se promouvoir.',
+        'Cette variante ne compte pas pour le classement Elo.'
+      ]]
+    ] },
+    { id: 'racing', title: 'Sprint des rois (Racing Kings)', blocks: [
+      ['ul', [
+        'Toutes les pièces commencent sur les deux premières rangées : les Blancs ont leur roi en h2, les Noirs le leur en a2, les dames aux coins opposés. Il n’y a pas de pions sur les rangs habituels.',
+        'Le premier roi à atteindre la rangée opposée (les Blancs la 8e, les Noirs la 1re) gagne. Si le roi adverse peut y arriver dès le coup suivant, la partie est nulle.',
+        'Il n’y a pas d’échec : les coups qui mettent le roi adverse en échec sont interdits (y compris arriver juste à côté de lui), le roi ne peut pas être capturé, et il n’y a ni mat ni pat — sans coup légal, la partie est nulle.',
+        'Pas de roque. Les pions avancent vers la rangée opposée (deux cases depuis leur rangée de départ) et se promeuvent en y arrivant, comme aux échecs classiques.',
+        'Cette variante ne compte pas pour le classement Elo.'
+      ]]
+    ] },
+    { id: 'koth', title: 'Roi au centre (King of the Hill)', blocks: [
+      ['ul', [
+        'Placement et déplacements des échecs classiques (roque, prise en passant et promotion inclus).',
+        'Le premier roi à atteindre une des quatre cases centrales (d4, d5, e4, e5) gagne immédiatement.',
+        'L’échec et mat gagne aussi, comme aux échecs classiques. Il n’y a pas de nulle pour « matériel insuffisant » : un roi seul peut toujours marcher vers le centre.',
+        'Cette variante ne compte pas pour le classement Elo.'
+      ]]
+    ] },
     { id: 'yalta', title: 'Échecs à 3 (Yalta)', blocks: [
       ['ul', [
         'Trois joueurs, Blancs, Noirs et Rouges, sur un échiquier hexagonal de 96 cases ; chacun a 4 rangées de 8 colonnes et les pièces habituelles. On joue à tour de rôle dans l’ordre des couleurs.',
@@ -144,7 +170,7 @@
     { id: 'elo', title: 'Classement Elo', blocks: [
       ['ul', [
         'Calculé sur chaque appareil, pour les noms de joueurs suivis. Note de départ 1200 (une autre note peut être déclarée à la première partie).',
-        'Comptent : les parties locales et en ligne terminées entre deux noms différents. Les échecs à plusieurs et les parties contre l’IA ne comptent jamais.',
+        'Comptent : les parties locales et en ligne terminées entre deux noms différents (classiques et Fischer 960), et les parties classiques contre Hulotte (pour le joueur, contre la note du niveau choisi). Les échecs à plusieurs, le 960 et les nouvelles variantes contre l’IA, la Horde, le Sprint des rois et le Roi au centre ne comptent jamais.',
         'Facteur K : 40 pour moins de 20 parties, 30 de 20 à 39, 20 ensuite. Battre un joueur mieux classé rapporte plus de points.'
       ]]
     ] },
@@ -152,7 +178,7 @@
       ['ul', [
         'Tu choisis ta couleur, le niveau visé (en Elo, approximatif) et une pendule éventuelle. Le niveau est modifiable en cours de partie.',
         'L’IA réfléchit 1 à 2 secondes par coup. Sous 1300 environ, elle joue volontairement des coups imparfaits pour rester battable.',
-        'Ces parties ne modifient jamais le classement Elo.',
+        'En classique, ces parties comptent pour ton classement Elo si tu as donné ton nom : tu joues contre la note du niveau choisi, Hulotte n’a pas de classement. En 960, Horde, Sprint des rois et Roi au centre, elles ne comptent pas.',
         'L’analyse des parties enregistrées (meilleur coup, imprécision, erreur, gaffe, précision) est une indication, pas une règle.'
       ]]
     ] },
@@ -242,7 +268,7 @@
   // Section à ouvrir depuis le menu d'une partie
   R.sectionFor = function (ctrl) {
     var g = ctrl && ctrl.game;
-    if (g && g.variant) return g.variant === 'yalta' ? 'yalta' : 'cross4';
+    if (g && g.variant) return g.variant;   // 'yalta' / 'cross4' (à plusieurs) ou 'horde' / 'racing' / 'koth'
     if (g && g.startFen && g.startFen !== Chess.START) return '960';
     return 'classic';
   };

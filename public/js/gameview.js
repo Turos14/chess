@@ -11,7 +11,8 @@
   var REASONS = {
     checkmate: 'Échec et mat', stalemate: 'Pat', insufficient: 'Matériel insuffisant',
     repetition: 'Triple répétition', fifty: 'Règle des 50 coups', resign: 'Abandon',
-    timeout: 'Temps écoulé', agreement: 'Accord mutuel'
+    timeout: 'Temps écoulé', agreement: 'Accord mutuel',
+    horde: 'Tous les pions capturés', racing: 'Roi arrivé à la rangée opposée', hill: 'Roi au centre'
   };
 
   var V = {};
@@ -97,7 +98,10 @@
   }
 
   /* ---------- Ouverture ---------- */
-  function variantOf() { return ctrl.game && ctrl.game.startFen && ctrl.game.startFen !== Chess.START ? '960' : 'classic'; }
+  function variantOf() {
+    if (ctrl.game && ctrl.game.variant) return ctrl.game.variant;   // Horde, Sprint des rois, Roi au centre
+    return ctrl.game && ctrl.game.startFen && ctrl.game.startFen !== Chess.START ? '960' : 'classic';
+  }
 
   V.open = function (c) {
     ctrl = c;
@@ -218,7 +222,7 @@
     }
     var shown = g.board(), last = g.lastMove(), checkSq, n = g.history.length;
     if (reviewing()) {
-      var vg = new Chess.Game(g.fens[viewPly]);
+      var vg = new Chess.Game(g.fens[viewPly], g.variant);
       shown = vg.board();
       last = viewPly > 0 ? g.history[viewPly - 1] : null;
       checkSq = vg.inCheck() ? vg.kingSquare(vg.turn()) : -1;
@@ -289,7 +293,11 @@
     Stats.track('game_end', { m: ctrl.mode, r: res.reason });
     var text = V.resultText(res, ctrl.names);
     U.closeDialog();
-    if (typeof ctrl.trackElo === 'function' && ctrl.trackElo()) {
+    var vCode = variantOf();
+    if (ctrl.mode === 'ai' && typeof ctrl.eloAi === 'function' && vCode === 'classic') {
+      var ai = ctrl.eloAi();   // classique contre Hulotte : le joueur seul est classé, contre la note du niveau
+      EloView.recordVsAi(ai.name, ai.oppRating, !res.winner ? 0.5 : (res.winner === ai.color ? 1 : 0), null);
+    } else if (typeof ctrl.trackElo === 'function' && ctrl.trackElo() && (vCode === 'classic' || vCode === '960')) {   // Horde, Sprint et Roi au centre : hors Elo
       var st = typeof ctrl.eloStart === 'function' ? ctrl.eloStart() : null;
       EloView.record(ctrl.names.w, ctrl.names.b, res.result, ctrl.mode, st && st.w, st && st.b);
     }
