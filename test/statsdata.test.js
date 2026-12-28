@@ -54,4 +54,35 @@ assert.strictEqual(S.errorKind('Connexion perdue avec l’hôte.'), 'host_lost')
 assert.strictEqual(S.errorKind('Autre chose'), 'other');
 assert.strictEqual(S.errorKind(null), 'other');
 
+// --- Problème du jour : index déterministe par date, dans les bornes
+assert.strictEqual(S.dailyIndex(0, '2026-12-28'), -1);
+assert.strictEqual(S.dailyIndex(1, '2026-12-28'), 0);
+var di = S.dailyIndex(37, '2026-12-28');
+assert(di >= 0 && di < 37);
+assert.strictEqual(S.dailyIndex(37, '2026-12-28'), di);            // même jour, même problème
+assert.notStrictEqual(S.dailyIndex(1000, '2026-12-28'), S.dailyIndex(1000, '2026-12-29'));
+
+// --- Série quotidienne
+assert.deepStrictEqual(S.nextStreak(null, '2026-12-28', '2026-12-27'), { last: '2026-12-28', streak: 1, best: 1 });
+assert.deepStrictEqual(S.nextStreak({ last: '2026-12-27', streak: 3, best: 5 }, '2026-12-28', '2026-12-27'), { last: '2026-12-28', streak: 4, best: 5 });
+assert.deepStrictEqual(S.nextStreak({ last: '2026-12-28', streak: 4, best: 5 }, '2026-12-28', '2026-12-27'), { last: '2026-12-28', streak: 4, best: 5 });
+assert.deepStrictEqual(S.nextStreak({ last: '2026-12-25', streak: 9, best: 9 }, '2026-12-28', '2026-12-27'), { last: '2026-12-28', streak: 1, best: 9 });
+
+// --- Statistiques par variante depuis les parties enregistrées
+var vs = S.variantStats([
+  { result: '1-0' },
+  { result: '0-1', variant: 'horde' },
+  { result: '1/2-1/2', variant: 'horde' },
+  { result: '*', variant: 'racing' },
+  { result: '1-0', startFen: 'bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w - - 0 1' },
+  { result: '0-1', variant: '960o' }
+]);
+assert.deepStrictEqual(vs.map(function (r) { return r.variant; }), ['classic', '960', '960o', 'horde', 'racing']);
+assert.deepStrictEqual([vs[0].total, vs[0].white, vs[0].draws, vs[0].black], [1, 1, 0, 0]);
+assert.deepStrictEqual([vs[3].total, vs[3].white, vs[3].draws, vs[3].black], [2, 0, 1, 1]);
+assert.strictEqual(vs[4].unfinished, 1);
+assert.strictEqual(vs[0].label, 'Classique');
+assert.deepStrictEqual(S.variantStats([]), []);
+assert.deepStrictEqual(S.variantStats(null), []);
+
 console.log('statsdata: OK');

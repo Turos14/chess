@@ -219,7 +219,9 @@
     <p class="hint">Ajoutés par tout le monde, visibles par tout le monde (envoyés puis validés par Turos14 avant
       publication). <button id="pz-propose" class="btn small" type="button">Proposer un problème</button></p>
     <button class="btn primary big" data-go="race-setup">Course de problèmes entre amis</button>
+    <button id="pz-rush" class="btn primary big" type="button">Puzzle Rush : 3 minutes, 3 erreurs</button>
     <input id="pz-search" class="txt" type="search" placeholder="Rechercher (titre, auteur, catégorie…)" autocomplete="off">
+    <div id="pz-daily"></div>
     <div id="pz-categories" class="chips"></div>
     <div id="pz-difficulty"></div>
     <div id="pz-status" class="hint center"></div>
@@ -288,6 +290,23 @@
         <button id="pzs-retry" class="btn">Recommencer</button>
       </div>
       <button id="pzs-next" class="btn primary big">Problème suivant</button>
+    </div>
+  </div>
+</div>
+
+<!-- Puzzle Rush : solo, 3 minutes et 3 erreurs -->
+<div id="scr-rush" class="screen page">
+  <div class="topbar"><button id="rush-back" class="back">‹ Problèmes</button><h1>Puzzle Rush</h1></div>
+  <div class="replay">
+    <div class="rv-left">
+      <div id="rush-board"></div>
+    </div>
+    <div class="rv-right">
+      <div id="rush-info" class="hint center"></div>
+      <div id="rush-timer" class="race-timer"></div>
+      <div id="rush-status" class="hint center"></div>
+      <p class="hint center">Résous le plus de problèmes possible en 3 minutes. Trois erreurs et c’est terminé. Les résolutions du Rush ne sont pas comptées comme résolues dans la liste.</p>
+      <button id="rush-quit" class="btn">Quitter</button>
     </div>
   </div>
 </div>

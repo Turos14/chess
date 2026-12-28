@@ -98,6 +98,18 @@
       box.appendChild(U.el('p', 'hint center', 'Aucune partie enregistrée. Une proposition d’enregistrement apparaît à la fin de chaque partie, ou utilise « Enreg. » pendant une partie.'));
       return;
     }
+    // Résumé par variante (toutes les parties enregistrées, sans incidence sur l’Elo)
+    var vstats = window.StatsData ? StatsData.variantStats(list) : [];
+    if (vstats.length > 1 || (vstats.length && vstats[0].total > 1)) {
+      var sum = U.el('div', 'resume');
+      sum.appendChild(U.el('h3', null, 'Par variante'));
+      vstats.forEach(function (v) {
+        var bits = [v.total + ' partie' + (v.total > 1 ? 's' : ''), 'Blancs ' + v.white, 'Nuls ' + v.draws, 'Noirs ' + v.black];
+        if (v.unfinished) bits.push(v.unfinished + ' non terminée' + (v.unfinished > 1 ? 's' : ''));
+        sum.appendChild(U.el('p', 'mtext', v.label + ' : ' + bits.join(' · ')));
+      });
+      box.appendChild(sum);
+    }
     list.forEach(function (r) {
       var item = U.el('div', 'item');
       var main = U.el('div', 'main');

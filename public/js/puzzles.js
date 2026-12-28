@@ -30,6 +30,41 @@
     if (list.indexOf(id) < 0) { list.push(id); U.store.set('puzzlesSolved', list); }
   }
 
+  /* ---------- Problème du jour et série quotidienne ---------- */
+  // Le problème du jour est tiré de façon déterministe de la liste complète (StatsData.dailyIndex) ;
+  // la série ({last, streak, best}) est mise à jour à la première résolution du jour.
+  function fmtDay(d) { var p2 = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+  function todayStr() { return fmtDay(new Date()); }
+  function yesterdayStr() { var d = new Date(); d.setDate(d.getDate() - 1); return fmtDay(d); }
+  function dailyState() { return U.store.get('daily', { last: null, streak: 0, best: 0 }); }
+  function markDailySolved() {
+    var st = StatsData.nextStreak(dailyState(), todayStr(), yesterdayStr());
+    U.store.set('daily', st);
+    return st;
+  }
+  function renderDaily() {
+    var box = U.$('pz-daily');
+    if (!box) return;
+    U.clear(box);
+    if (!allPuzzles || !allPuzzles.length) { box.style.display = 'none'; return; }
+    var idx = StatsData.dailyIndex(allPuzzles.length, todayStr());
+    var p = idx >= 0 ? allPuzzles[idx] : null;
+    if (!p) { box.style.display = 'none'; return; }
+    box.style.display = '';
+    var st = dailyState(), doneToday = st.last === todayStr();
+    var item = U.el('div', 'item'), main = U.el('div', 'main');
+    main.appendChild(U.el('div', 'ititle', (doneToday ? '✓ ' : '') + 'Problème du jour — ' + (p.title || ('Problème #' + p.id))));
+    var bits = [];
+    if (p.difficulty) bits.push(DIFF_LABEL[p.difficulty]);
+    bits.push('Série : ' + (st.streak || 0) + ' jour(s)' + (st.best > 1 ? ' (record ' + st.best + ')' : ''));
+    if (doneToday) bits.push('résolu aujourd’hui');
+    main.appendChild(U.el('div', 'isub', bits.join(' · ')));
+    U.on(main, 'click', function () { openPuzzle(p, true); });
+    item.appendChild(main);
+    item.appendChild(U.button(doneToday ? 'Revoir' : 'Ouvrir', 'btn small primary', function () { openPuzzle(p, true); }));
+    box.appendChild(item);
+  }
+
   /* ---------- Validation (identique à ce que vérifie l'Action GitHub côté serveur) ---------- */
   // Retourne null si valide, sinon un message d'erreur.
   // Solution avec branches possibles (« d1h5 g7g6 (g8f6 h5f7) h5f7 », voir puzzletree.js).
@@ -227,6 +262,7 @@
       if (err) { status.textContent = 'Impossible de charger les problèmes (' + err.message + ').'; return; }
       status.textContent = '';
       allPuzzles = list;
+      renderDaily();
       renderFilterBar();
       applyFilters();
       renderItems();
@@ -243,10 +279,10 @@
     clearTimeout(flashTimer); flashTimer = null;
   }
 
-  function openPuzzle(p) {
+  function openPuzzle(p, isDaily) {
     stopTimers();
     var tree = PuzzleTree.fromPuzzle(p);
-    sv = { puzzle: p, tree: tree, node: tree, game: Chess.replay(p.fen, []), sel: -1, state: 'playing', orient: null };
+    sv = { puzzle: p, tree: tree, node: tree, game: Chess.replay(p.fen, []), sel: -1, state: 'playing', orient: null, daily: !!isDaily };
     if (!sv.game) { U.toast('Problème illisible.'); return; }
     sv.orient = sv.game.turn();
     Stats.track('puzzle_open');
@@ -340,6 +376,7 @@
   function finishIfDone() {
     if (done()) {
       sv.state = 'solved';
+      if (sv.daily) markDailySolved();
       markSolved(sv.puzzle.id);
       Stats.track('puzzle_solved');
       U.fx('end');
@@ -417,6 +454,172 @@
     U.layoutSideBoard(sv.board, 'scr-puzzle-solve', { port: 300, land: 70 });
   }
   window.addEventListener('resize', function () { if (U.hasClass(U.$('scr-puzzle-solve'), 'active')) layoutSolve(); }, false);
+
+  /* ---------- Puzzle Rush solo : 3 minutes, 3 erreurs, score personnel ---------- */
+  // ru : {bag, idx, puzzle, tree, node, game, sel, orient, lives, score, endsAt, over, token, msg, board}
+  var ru = null, rushBoard = null, rushTickTimer = null, rushTimer = null;
+
+  function stopRushTimers() { clearInterval(rushTickTimer); rushTickTimer = null; clearTimeout(rushTimer); rushTimer = null; }
+  function stopRush() { stopRushTimers(); ru = null; }
+  function rushEligible() { return (allPuzzles || []).filter(function (p) { return p && p.fen && p.solution && p.solution.length; }); }
+  function shuffled(list) {
+    var a = list.slice(), i;
+    for (i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function drawRushPuzzle() {
+    var tries = ru.bag.length + 1, reshuffled = false;
+    while (tries-- > 0) {
+      if (ru.idx >= ru.bag.length) { if (reshuffled) break; ru.bag = shuffled(ru.bag); ru.idx = 0; reshuffled = true; }
+      var p = ru.bag[ru.idx++];
+      var g = Chess.replay(p.fen, []);
+      if (g) return { p: p, tree: PuzzleTree.fromPuzzle(p), game: g };
+    }
+    return null;
+  }
+  function startRush() {
+    function begin(list) {
+      stopRushTimers();
+      ru = { bag: shuffled(list), idx: 0, puzzle: null, tree: null, node: null, game: null, sel: -1, orient: 'w', lives: 3, score: 0, endsAt: Date.now() + 180000, over: false, token: 0, msg: '' };
+      App.show('rush');
+      nextRushPuzzle();
+      rushTickTimer = setInterval(rushTick, 200);
+      rushTick();
+    }
+    if (allPuzzles && allPuzzles.length) begin(rushEligible());
+    else loadPuzzles(function (err, list) {
+      if (err || !list || !list.length) { U.toast('Impossible de charger les problèmes.'); return; }
+      allPuzzles = list;
+      begin(rushEligible());
+    });
+  }
+  function nextRushPuzzle() {
+    if (!ru || ru.over) return;
+    var drawn = drawRushPuzzle();
+    if (!drawn) { endRush(); return; }
+    ru.puzzle = drawn.p; ru.tree = drawn.tree; ru.node = drawn.tree; ru.game = drawn.game;
+    ru.orient = drawn.game.turn(); ru.sel = -1; ru.msg = ''; ru.token++;
+    if (!rushBoard) { rushBoard = new Board(U.$('rush-board')); rushBoard.onSquare = onRushSquare; }
+    ru.board = rushBoard;
+    layoutRush();
+    renderRush();
+  }
+  function rushHearts() { var s = '', i; for (i = 0; i < 3; i++) s += i < ru.lives ? '♥' : '♡'; return s; }
+  function renderRush() {
+    if (!ru || !ru.game) return;
+    var g = ru.game, last = g.lastMove(), check = -1, i;
+    if (last && /[+#]$/.test(last.san)) {
+      var board = g.board();
+      for (i = 0; i < 64; i++) if (board[i] === g.turn() + 'K') check = i;
+    }
+    rushBoard.render({
+      board: g.board(), orient: ru.orient,
+      last: last ? { from: Chess.sqIndex(last.from), to: Chess.sqIndex(last.to) } : null,
+      sel: ru.sel, targets: U.getSetting('hints') ? g.targets(ru.sel) : [],
+      check: check, coords: U.getSetting('coords'), faceTop: null
+    });
+    U.$('rush-info').textContent = 'Score : ' + ru.score + ' · Vies : ' + rushHearts();
+    var status = U.$('rush-status');
+    if (ru.msg) { status.textContent = ru.msg; status.className = ru.msg.indexOf('❌') === 0 ? 'error' : 'hint center ok'; }
+    else { status.textContent = 'Trait aux ' + (g.turn() === 'w' ? 'Blancs' : 'Noirs') + '.'; status.className = 'hint center'; }
+  }
+  function onRushSquare(idx) {
+    if (!ru || ru.over || !ru.game) return;
+    var g = ru.game, piece = g.board()[idx], turn = g.turn(), i;
+    if (ru.sel >= 0) {
+      var targets = g.targets(ru.sel);
+      for (i = 0; i < targets.length; i++) {
+        if (targets[i].to === idx) {
+          var from = ru.sel, promo = targets[i].promo;
+          ru.sel = -1;
+          if (promo) { askRushPromotion(turn, from, idx); return; }
+          tryRushMove(from, idx, null);
+          return;
+        }
+      }
+    }
+    if (piece && piece.charAt(0) === turn && idx !== ru.sel) ru.sel = idx; else ru.sel = -1;
+    renderRush();
+  }
+  function askRushPromotion(color, from, to) {
+    var node = U.el('div', 'promo');
+    var size = Math.max(48, Math.min(72, Math.floor(U.viewport().w / 5)));
+    ['Q', 'R', 'B', 'N'].forEach(function (t) {
+      var b = U.el('button', 'pbtn');
+      b.type = 'button';
+      b.style.fontSize = Math.round(size * 0.8) + 'px';
+      b.style.width = size + 'px'; b.style.height = size + 'px';
+      b.appendChild(U.el('div', 'pc pc-' + color + t));
+      U.on(b, 'click', function () { U.closeDialog(); tryRushMove(from, to, t.toLowerCase()); });
+      node.appendChild(b);
+    });
+    U.dialog({ title: 'Promotion', node: node, onclose: function () { renderRush(); } });
+  }
+  function rushPlayNode(n) {
+    var u = PuzzleTree.split(n.m), r = ru.game.move(u.from, u.to, u.promo);
+    if (r) ru.node = n;
+    return r;
+  }
+  function rushSolved() {
+    ru.score++; ru.msg = '✅ Résolu !';
+    U.fx('end');
+    renderRush();
+    var tk = ru.token;
+    rushTimer = setTimeout(function () { if (ru && !ru.over && ru.token === tk) nextRushPuzzle(); }, 650);
+  }
+  function tryRushMove(from, to, promo) {
+    if (!ru || ru.over) return;
+    var n = PuzzleTree.find(ru.node, Chess.sqName(from), Chess.sqName(to), promo);
+    if (!n) {
+      ru.lives--; ru.msg = '❌ Mauvaise réponse.'; ru.sel = -1;
+      U.fx('warn');
+      renderRush();
+      if (ru.lives <= 0) { endRush(); return; }
+      var tk = ru.token;
+      rushTimer = setTimeout(function () { if (ru && !ru.over && ru.token === tk) nextRushPuzzle(); }, 800);
+      return;
+    }
+    if (!rushPlayNode(n)) { ru.msg = '❌ Mauvaise réponse.'; renderRush(); return; }
+    U.fx('move');
+    if (!ru.node.c.length) { rushSolved(); return; }
+    renderRush();
+    var tk2 = ru.token;
+    rushTimer = setTimeout(function () {
+      if (!ru || ru.over || ru.token !== tk2) return;
+      var replies = ru.node.c;
+      if (replies.length && rushPlayNode(replies[Math.floor(Math.random() * replies.length)])) U.fx('move');
+      if (!ru.node.c.length) rushSolved(); else renderRush();
+    }, 550);
+  }
+  function rushTick() {
+    if (!ru) return;
+    if (!U.hasClass(U.$('scr-rush'), 'active')) { stopRush(); return; }
+    var left = ru.endsAt - Date.now(), tEl = U.$('rush-timer');
+    tEl.textContent = U.fmtClock(Math.max(0, left));
+    U.toggleClass(tEl, 'low', left < 10000 && left > 0);
+    if (left <= 0) endRush();
+  }
+  function endRush() {
+    if (!ru || ru.over) return;
+    ru.over = true;
+    stopRushTimers();
+    var best = U.store.get('rush-best', 0), rec = ru.score > best;
+    if (rec) U.store.set('rush-best', ru.score);
+    U.fx('end');
+    U.dialog({
+      title: 'Puzzle Rush terminé',
+      text: 'Score : ' + ru.score + ' problème(s) résolu(s). ' + (rec && ru.score > 0 ? 'Nouveau record !' : 'Record personnel : ' + Math.max(best, ru.score) + '.'),
+      buttons: [
+        { label: 'Rejouer', primary: true, fn: function () { startRush(); } },
+        { label: 'Problèmes', fn: function () { App.show('puzzles'); } }
+      ]
+    });
+  }
+  function layoutRush() {
+    if (!ru || !rushBoard) return;
+    U.layoutSideBoard(rushBoard, 'scr-rush', { port: 300, land: 70 });
+  }
+  window.addEventListener('resize', function () { if (U.hasClass(U.$('scr-rush'), 'active')) layoutRush(); }, false);
 
   /* ---------- Éditeur : placement des pièces (phase 1) puis coups de la solution (phase 2) ---------- */
   // ed : {phase:1|2, board:[64], turn:'w'|'b', tool (code pièce 'wK'.. ou 'erase' ou null),
@@ -805,6 +1008,9 @@
 
   P.initScreen = function () {
     U.on(U.$('pz-propose'), 'click', function () { P.openEditor(); });
+    U.on(U.$('pz-rush'), 'click', function () { startRush(); });
+    U.on(U.$('rush-back'), 'click', function () { stopRush(); App.show('puzzles'); });
+    U.on(U.$('rush-quit'), 'click', function () { stopRush(); App.show('puzzles'); });
     U.on(U.$('pzs-back'), 'click', function () { stopTimers(); App.show('puzzles'); });
     U.on(U.$('pzs-hint'), 'click', hint);
     U.on(U.$('pzs-sol'), 'click', revealSolution);

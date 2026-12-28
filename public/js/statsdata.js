@@ -67,5 +67,56 @@
     return 'other';
   }
 
-  return { detect: detect, clean: clean, errorKind: errorKind, EVENTS: EVENTS, BROWSERS: BROWSERS, SYSTEMS: SYSTEMS };
+  /* ---------- Problème du jour, série quotidienne et statistiques par variante ----------
+   * Fonctions pures utilisées par puzzles.js (problème du jour, Puzzle Rush n’en a pas besoin) et
+   * records.js (résumé par variante des parties enregistrées). Dates au format « AAAA-MM-JJ ». */
+
+  var START_PLACEMENT = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
+
+  function hashSeed(s) {
+    var h = 0, i, str = String(s || '');
+    for (i = 0; i < str.length; i++) h = ((h * 31) + str.charCodeAt(i)) >>> 0;
+    return h;
+  }
+
+  // Index du problème du jour dans une liste de taille count (-1 si liste vide).
+  function dailyIndex(count, dateStr) {
+    if (!count || count < 1) return -1;
+    return hashSeed(dateStr) % count;
+  }
+
+  // État de série après résolution du problème du jour : même jour = inchangé,
+  // hier = +1, jour manqué = repart à 1. best = record de série.
+  function nextStreak(state, today, yesterday) {
+    state = state || {};
+    if (state.last === today) return { last: today, streak: state.streak || 0, best: Math.max(state.best || 0, state.streak || 0) };
+    var streak = state.last === yesterday ? (state.streak || 0) + 1 : 1;
+    return { last: today, streak: streak, best: Math.max(state.best || 0, streak) };
+  }
+
+  // Résumé des parties enregistrées par variante : [{variant,label,total,white,draws,black,unfinished}].
+  // Variante absente (anciens enregistrements) : déduite de la position de départ, comme ailleurs dans l’app.
+  function variantStats(list) {
+    var order = ['classic', '960', '960o', 'horde', 'racing', 'koth'];
+    var by = {}, out = [];
+    function label(v) {
+      return { classic: 'Classique', '960': 'Fischer 960', '960o': '960 officiel', horde: 'Horde', racing: 'Sprint des rois', koth: 'Roi au centre' }[v] || v;
+    }
+    (list || []).forEach(function (r) {
+      var v = r.variant || (r.startFen && String(r.startFen).split(' ')[0] !== START_PLACEMENT ? '960' : 'classic');
+      var row = by[v];
+      if (!row) row = by[v] = { variant: v, label: label(v), total: 0, white: 0, draws: 0, black: 0, unfinished: 0 };
+      row.total++;
+      if (r.result === '1-0') row.white++;
+      else if (r.result === '0-1') row.black++;
+      else if (r.result === '1/2-1/2') row.draws++;
+      else row.unfinished++;
+    });
+    order.forEach(function (v) { if (by[v]) out.push(by[v]); });
+    Object.keys(by).sort().forEach(function (v) { if (order.indexOf(v) < 0) out.push(by[v]); });
+    return out;
+  }
+
+  return { detect: detect, clean: clean, errorKind: errorKind, EVENTS: EVENTS, BROWSERS: BROWSERS, SYSTEMS: SYSTEMS,
+    dailyIndex: dailyIndex, nextStreak: nextStreak, variantStats: variantStats };
 });
