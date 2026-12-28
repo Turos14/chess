@@ -257,7 +257,91 @@
     var liveOpt = U.checkbox('Partager mes parties en direct avec l’administrateur (sans noms)', Live.enabled(), function (on) { Live.setEnabled(on); });
     U.addClass(liveOpt, 'rules-stats');
     host.appendChild(liveOpt);
+
+    // Sauvegarde complète de l'appareil (fichier JSON : parties, Elo, aide-mémoire, réglages…)
+    var saveBox = U.el('div');
+    saveBox.appendChild(U.el('h3', null, 'Sauvegarde complète'));
+    saveBox.appendChild(U.el('p', 'hint', 'Exporte tes parties enregistrées, ton classement Elo, tes enchaînements d’aide-mémoire, tes problèmes résolus et tes réglages dans un fichier à garder ailleurs. L’import remplace les données actuelles de cet appareil (les parties en ligne en cours ne sont pas sauvegardées).'));
+    var saveRow = U.el('div', 'btnrow');
+    var expBtn = U.button('Exporter ma sauvegarde', 'btn primary', function () {
+      var text = JSON.stringify(window.SaveData.buildSave(collectSaveEntries(), null), null, 2);
+      var ta = U.el('textarea', 'txt pgn');
+      ta.value = text; ta.readOnly = true; ta.rows = 10;
+      U.dialog({
+        title: 'Sauvegarde complète',
+        text: 'Télécharge le fichier ou copie le texte pour le garder ailleurs (autre appareil, ordinateur…).',
+        node: ta,
+        buttons: [
+          { label: 'Télécharger', keep: true, fn: function () { if (!downloadSave(text)) U.toast('Téléchargement impossible ici : copie le texte'); } },
+          { label: 'Copier', keep: true, fn: function () { U.copy(text, function (ok) { U.toast(ok ? 'Copié' : 'Copie impossible : sélectionne le texte'); }); } },
+          { label: 'Fermer', primary: true }
+        ]
+      });
+    });
+    var fileIn = document.createElement('input');
+    fileIn.type = 'file'; fileIn.setAttribute('accept', 'application/json,.json'); fileIn.style.display = 'none';
+    var impBtn = U.button('Importer une sauvegarde', 'btn', function () { fileIn.click(); });
+    saveRow.appendChild(expBtn); saveRow.appendChild(impBtn);
+    saveBox.appendChild(saveRow);
+    var saveErr = U.el('div', 'error');
+    saveBox.appendChild(saveErr);
+    saveBox.appendChild(fileIn);
+    fileIn.addEventListener('change', function () {
+      var f = fileIn.files && fileIn.files[0];
+      fileIn.value = '';
+      if (!f || !window.FileReader) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var parsed = window.SaveData.parseSave(String(rd.result || ''));
+        if (parsed.error) { saveErr.textContent = parsed.error; return; }
+        var keys = Object.keys(parsed.data);
+        U.dialog({
+          title: 'Importer la sauvegarde',
+          text: 'Importer ce fichier (' + keys.length + ' élément(s)) remplacera les parties, le classement et les réglages actuels de cet appareil.',
+          buttons: [
+            { label: 'Annuler' },
+            { label: 'Importer', danger: true, fn: function () {
+              keys.forEach(function (k) { try { window.localStorage.setItem('chess.' + k, JSON.stringify(parsed.data[k])); } catch (e) { /* ignore */ } });
+              U.toast('Sauvegarde importée : rechargement…');
+              setTimeout(function () { window.location.reload(); }, 400);
+            } }
+          ]
+        });
+      };
+      rd.readAsText(f);
+    });
+    host.appendChild(saveBox);
   };
+
+  function collectSaveEntries() {
+    var entries = {}, i, k;
+    try {
+      for (i = 0; i < window.localStorage.length; i++) {
+        k = window.localStorage.key(i);
+        if (!k || k.indexOf('chess.') !== 0) continue;
+        var raw = window.localStorage.getItem(k), val;
+        try { val = JSON.parse(raw); } catch (e) { val = raw; }
+        entries[k.slice(6)] = val;
+      }
+    } catch (e) { /* stockage indisponible */ }
+    return entries;
+  }
+
+  function downloadSave(text) {
+    try {
+      var d = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+      var blob = new Blob([text], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = U.el('a');
+      a.href = url;
+      a.download = 'echecs-sauvegarde-' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      return true;
+    } catch (e) { return false; }
+  }
 
   R.dialog = function (id, buttons) {
     var sec = byId(id) || SECTIONS[0];
