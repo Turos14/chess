@@ -404,7 +404,19 @@
     renderEdit();
     function go() {
       edit.engineHandle.setStrength(elo);
+      var settled = false;
+      var timer = recVariant(rv.rec) ? setTimeout(function () {   // même filet anti-blocage qu’en partie contre l’IA
+        if (settled || !edit || edit.destroyed) return;
+        settled = true; edit.thinking = false;
+        if (!aiPlays(g.turn())) { renderEdit(); return; }
+        var lm = g.legalMoves();
+        if (lm.length) playEditMove(lm[0].from, lm[0].to, lm[0].promo ? lm[0].promo.toLowerCase() : null);
+        else renderEdit();
+      }, 6000) : null;
       edit.engineHandle.bestMove(g.fen(), function (mv) {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
         if (!edit || edit.destroyed) return;
         edit.thinking = false;
         if (!aiPlays(g.turn())) { renderEdit(); return; }     // camp retiré à l'IA pendant sa réflexion

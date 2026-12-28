@@ -44,7 +44,7 @@ function mk(opts) {
   assert.strictEqual(y.room.variant, 'horde');
   assert.strictEqual(y.room.game.fen(), x.room.game.fen());
 
-  var rr = mk({ variant: 'racing', startFen: '4k3/8/8/8/8/8/4R3/4K3 w - - 0 1' });
+  var rr = mk({ variant: 'racing', startFen: '8/4k3/8/8/8/8/4R3/4K3 w - - 0 1' });
   rr.room.hello('A', { name: 'Alice', role: 'player', color: 'w' });
   rr.room.hello('B', { name: 'Bob', role: 'player' });
   rr.room.handle('A', { t: 'move', from: 'e2', to: 'e7' });   // donnerait échec : illégal en Sprint des rois

@@ -863,7 +863,7 @@
   var LIVE_STATES = [['all', 'Toutes'], ['running', 'En cours'], ['done', 'Terminées']];
   var END_R = { checkmate: 'Échec et mat', stalemate: 'Pat', insufficient: 'Matériel insuffisant', repetition: 'Triple répétition', fifty: 'Règle des 50 coups',
     resign: 'Abandon', timeout: 'Temps écoulé', agreement: 'Accord mutuel', multi: 'Fin de partie à plusieurs', quit: 'Partie quittée',
-    horde: 'Tous les pions capturés', racing: 'Roi arrivé à la rangée opposée', hill: 'Roi au centre' };
+    horde: 'Tous les pions capturés', racing: 'Roi arrivé en 8e rangée', hill: 'Roi au centre' };
   var OUT_R = { mate: 'mat', stalemate: 'pat', resign: 'abandon', king: 'roi pris' };
   var CAMP_CLASS = ['c0', 'c1', 'c2', 'c3'];
 

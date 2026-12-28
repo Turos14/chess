@@ -12,7 +12,7 @@
     checkmate: 'Échec et mat', stalemate: 'Pat', insufficient: 'Matériel insuffisant',
     repetition: 'Triple répétition', fifty: 'Règle des 50 coups', resign: 'Abandon',
     timeout: 'Temps écoulé', agreement: 'Accord mutuel',
-    horde: 'Tous les pions capturés', racing: 'Roi arrivé à la rangée opposée', hill: 'Roi au centre'
+    horde: 'Tous les pions capturés', racing: 'Roi arrivé en 8e rangée', hill: 'Roi au centre'
   };
 
   var V = {};

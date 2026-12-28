@@ -144,20 +144,27 @@ assert(gs.move('e1', 'h1').san === 'O-O' && gs.board()[Chess.sqIndex('g1')] === 
   assert.strictEqual(r.startFen, Chess.RACING_START);
   assert.strictEqual(Chess.sqName(r.kingSquare('w')), 'h2'); assert.strictEqual(Chess.sqName(r.kingSquare('b')), 'a2');
   assert.strictEqual(Chess.perft(Chess.RACING_START, 1, 'racing'), 21);
-  var rc = new Chess.Game('4k3/8/8/8/8/8/4R3/4K3 w - - 0 1', 'racing');
-  assert.strictEqual(rc.move('e2', 'e7'), null);          // la tour donnerait échec en e7
+  var rc = new Chess.Game('8/4k3/8/8/8/8/4R3/4K3 w - - 0 1', 'racing');
+  assert.strictEqual(rc.move('e2', 'e7'), null);          // capture du roi (et coup donnant échec) interdit
   assert(rc.move('e2', 'b2'));                            // en b2, elle n’attaque plus le roi noir : légal
-  var rk = new Chess.Game('4k3/4Q3/8/8/8/8/8/4K3 w - - 0 1', 'racing');
-  assert.strictEqual(rk.move('e7', 'e8'), null);          // capture du roi adverse interdite
-  // Arrivée du roi blanc en rangée 8, sans réponse possible du roi noir (rangée 1 bloquée par ses pions).
+  var rk = new Chess.Game('8/4k3/4Q3/8/8/8/8/4K3 w - - 0 1', 'racing');
+  assert.strictEqual(rk.move('e6', 'e7'), null);          // capture du roi adverse interdite
+  // Arrivée du roi blanc en 8e rangée, sans réponse possible du roi noir (trop loin de la 8e rangée).
   var rw = new Chess.Game('8/4K3/8/8/8/8/3pkp2/3ppp2 w - - 0 1', 'racing');
   assert(rw.move('e7', 'e8'));
   assert.deepStrictEqual([rw.status().over, rw.status().winner, rw.status().reason], [true, 'w', 'racing']);
-  // Même arrivée, mais le roi noir peut encore atteindre la rangée 1 : la partie continue, puis nulle si les deux y sont.
-  var rd = new Chess.Game('8/4K3/8/8/8/8/4k3/8 w - - 0 1', 'racing');
+  // Même arrivée pour le roi noir : c’est bien la 8e rangée son but aussi (pas la 1re).
+  var rb = new Chess.Game('8/4k3/8/8/8/8/4K3/8 b - - 0 1', 'racing');
+  assert(rb.move('e7', 'e8'));
+  assert.deepStrictEqual([rb.status().over, rb.status().winner, rb.status().reason], [true, 'b', 'racing']);
+  // Un roi qui recule vers sa rangée de départ ne gagne pas (cas de la capture d’écran : roi noir en a1).
+  var rn2 = new Chess.Game('8/8/8/8/8/8/8/k5K1 b - - 0 1', 'racing');
+  assert.strictEqual(rn2.status().over, false);
+  // Même arrivée blanche, mais le roi noir peut encore atteindre la 8e rangée : la partie continue, puis nulle si les deux y sont.
+  var rd = new Chess.Game('8/4K1k1/8/8/8/8/8/8 w - - 0 1', 'racing');
   assert(rd.move('e7', 'e8'));
   assert.strictEqual(rd.status().over, false);
-  assert(rd.move('e2', 'e1'));
+  assert(rd.move('g7', 'g8'));
   assert.deepStrictEqual([rd.status().over, rd.status().winner, rd.status().reason], [true, null, 'racing']);
   // Pas de roque : les droits éventuels d’un FEN sont ignorés en Sprint.
   var rn = new Chess.Game('4k3/8/8/8/8/8/8/4K2R w K - 0 1', 'racing');

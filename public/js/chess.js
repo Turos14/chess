@@ -8,9 +8,9 @@
  * Variantes à victoire spéciale (Chess.Game(fen, variant), règles façon Lichess) :
  *  - 'horde' : 36 pions blancs sans roi contre l’armée noire complète ; les Noirs gagnent en capturant tous
  *    les pions blancs, les Blancs par mat du roi noir. Les Blancs jouent en premier.
- *  - 'racing' (Sprint des rois) : toutes les pièces sur les rangs 1-2, rois en a2 (Noirs) et h2 (Blancs) ;
- *    le premier roi à atteindre la rangée opposée gagne (l’adversaire a un coup pour y arriver aussi : nulle) ;
- *    les coups donnant échec sont interdits et le roi ne peut pas être capturé.
+ *  - 'racing' (Sprint des rois) : les deux armées (sans pions) côte à côte sur les rangs 1-2, rois en a2
+ *    (Noirs) et h2 (Blancs) ; le premier roi à atteindre la 8e rangée gagne (l’adversaire a un coup pour y
+ *    arriver aussi : nulle) ; les coups donnant échec sont interdits et le roi ne peut pas être capturé.
  *  - 'koth' (Roi au centre) : placement classique ; le premier roi à atteindre d4, d5, e4 ou e5 gagne,
  *    et le mat gagne aussi.
  * Sans variante : règles classiques (le 960 vient de la notation des droits de roque dans la FEN).
@@ -400,8 +400,8 @@
   Game.prototype.kingSquare = function (color) { return findKing(this.pos.board, color); };
 
   // Victoire spéciale d’une variante, ou null si la partie continue de ce côté-là. Sprint des rois :
-  // un roi arrivé sur la rangée opposée ne gagne pas tout de suite si l’adversaire, au trait, peut encore
-  // y amener le sien — il a ce coup de réponse ; s’il y arrive aussi, nulle.
+  // un roi arrivé en 8e rangée ne gagne pas tout de suite si l’adversaire, au trait, peut encore y amener
+  // le sien — il a ce coup de réponse ; s’il y arrive aussi, nulle.
   function variantEnd(g) {
     var pos = g.pos, v = g.variant, s, wk, bk;
     function win(color, reason) { return { over: true, result: color === 'w' ? '1-0' : '0-1', reason: reason, winner: color }; }
@@ -422,14 +422,15 @@
       return null;
     }
     if (v === 'racing') {
-      var wGoal = wk >= 0 && wk < 8, bGoal = bk >= 56;   // rangée 8 pour les Blancs, rangée 1 pour les Noirs
+      // Les deux rois font la course vers la 8e rangée (les deux armées partent des rangs 1-2, côte à côte).
+      var wGoal = wk >= 0 && wk < 8, bGoal = bk >= 0 && bk < 8;
       if (wGoal && bGoal) return { over: true, result: '1/2-1/2', reason: 'racing', winner: null };
       if (!wGoal && !bGoal) return null;
       var goal = wGoal ? 'w' : 'b', opp = other(goal);
       if (pos.turn !== opp) return win(goal, 'racing');   // l’adversaire a déjà répondu sans y arriver, ou ne peut plus
       var lm = g.legalMoves(), i;
       for (i = 0; i < lm.length; i++) {
-        if (lm[i].piece === opp + 'K' && (opp === 'w' ? lm[i].to < 8 : lm[i].to >= 56)) return null;   // coup de réponse possible
+        if (lm[i].piece === opp + 'K' && lm[i].to < 8) return null;   // coup de réponse possible vers la 8e rangée
       }
       return win(goal, 'racing');
     }
@@ -663,7 +664,7 @@
     START: START, HORDE_START: HORDE_START, RACING_START: RACING_START, Game: Game, replay: replay, perft: perft, start960: start960, is960: is960,
     LABEL_960: 'Échecs aléatoires Fischer (960) : pièces de la 1re rangée placées au hasard, différemment pour chaque camp, sans roque',
     LABEL_HORDE: 'Horde : 36 pions blancs sans roi contre l’armée noire complète — les Noirs gagnent en capturant tous les pions, les Blancs par mat',
-    LABEL_RACING: 'Sprint des rois : le premier roi à atteindre la rangée opposée gagne, coups donnant échec interdits, pas de mat',
+    LABEL_RACING: 'Sprint des rois : le premier roi à atteindre la 8e rangée gagne, coups donnant échec interdits, pas de mat',
     LABEL_KOTH: 'Roi au centre : le premier roi à atteindre le centre (d4, d5, e4, e5) gagne, le mat gagne aussi',
     sqName: sqName, sqIndex: sqIndex, other: other, parseFen: parseFen, material: material,
     boardToFen: boardToFen, setupError: setupError

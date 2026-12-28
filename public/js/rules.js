@@ -70,10 +70,10 @@
     ] },
     { id: 'racing', title: 'Sprint des rois (Racing Kings)', blocks: [
       ['ul', [
-        'Toutes les pièces commencent sur les deux premières rangées : les Blancs ont leur roi en h2, les Noirs le leur en a2, les dames aux coins opposés. Il n’y a pas de pions sur les rangs habituels.',
-        'Le premier roi à atteindre la rangée opposée (les Blancs la 8e, les Noirs la 1re) gagne. Si le roi adverse peut y arriver dès le coup suivant, la partie est nulle.',
+        'Les deux armées, sans pions, commencent sur les deux premières rangées, côte à côte : le roi noir en a2, le roi blanc en h2, les dames derrière eux aux coins.',
+        'Les deux rois font la course vers la 8e rangée : le premier à y arriver gagne. Si le roi adverse peut y arriver dès le coup suivant, la partie est nulle.',
         'Il n’y a pas d’échec : les coups qui mettent le roi adverse en échec sont interdits (y compris arriver juste à côté de lui), le roi ne peut pas être capturé, et il n’y a ni mat ni pat — sans coup légal, la partie est nulle.',
-        'Pas de roque. Les pions avancent vers la rangée opposée (deux cases depuis leur rangée de départ) et se promeuvent en y arrivant, comme aux échecs classiques.',
+        'Pas de roque, pas de pions donc pas de promotion. Toutes les autres pièces se déplacent comme aux échecs classiques.',
         'Cette variante ne compte pas pour le classement Elo.'
       ]]
     ] },

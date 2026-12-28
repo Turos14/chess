@@ -182,7 +182,22 @@
       thinking = true;
       GameView.refresh();
       function go() {
+        // Filet anti-blocage des variantes : si le moteur ne répond pas (ou plante en silence, possible
+        // sans roi blanc en Horde), on joue le repli au bout de 6 s au lieu de rester bloqué à « Réflexion… ».
+        var settled = false;
+        var timer = game.variant ? setTimeout(function () {
+          if (settled || destroyed || over) return;
+          settled = true; thinking = false;
+          if (clock && clock.check()) { flag(clock.flagged); GameView.refresh(); return; }
+          var fb = fallbackMove();
+          var rec2 = fb && game.move(fb.from, fb.to, fb.promo ? fb.promo.toLowerCase() : null);
+          if (rec2) { U.fx('move'); afterMove(); } else U.toast('Hulotte n’a pas trouvé de coup.');
+          GameView.refresh();
+        }, 6000) : null;
         engineHandle.bestMove(game.fen(), function (mv) {
+          if (settled) return;   // réponse arrivée après le délai : le repli a déjà joué
+          settled = true;
+          if (timer) clearTimeout(timer);
           if (destroyed || over) return;
           thinking = false;
           if (clock && clock.check()) { flag(clock.flagged); return; }
