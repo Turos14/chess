@@ -13,6 +13,10 @@
  *    arriver aussi : nulle) ; les coups donnant échec sont interdits et le roi ne peut pas être capturé.
  *  - 'koth' (Roi au centre) : placement classique ; le premier roi à atteindre d4, d5, e4 ou e5 gagne,
  *    et le mat gagne aussi.
+ *  - 'territory' (Capture de territoire) : déplacements classiques, mais chaque case traversée par une pièce
+ *    (départ et arrivée inclus ; le cavalier ne peint que son arrivée) prend la couleur de son camp — les cases
+ *    occupées au départ appartiennent à leur camp. La partie s’arrête au mat, au pat, à la répétition ou aux
+ *    50 coups comme d’habitude, mais le vainqueur est alors celui qui possède le plus de cases (nulle si égalité).
  * Sans variante : règles classiques (le 960 vient de la notation des droits de roque dans la FEN).
  */
 (function (root, factory) {
@@ -24,7 +28,7 @@
   var START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
   var HORDE_START = 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1';
   var RACING_START = '8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1';
-  var VARIANT_NAMES = { horde: 'Horde', racing: 'Racing Kings', koth: 'King of the Hill' };
+  var VARIANT_NAMES = { horde: 'Horde', racing: 'Racing Kings', koth: 'King of the Hill', territory: 'Capture de territoire' };
   var FILES = 'abcdefgh';
   var KN = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
   var KG = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
@@ -71,7 +75,8 @@
       castling: cr.castling, rooks: cr.rooks, c960: cr.c960,
       ep: parts[3] === '-' ? -1 : sqIndex(parts[3]),
       half: parseInt(parts[4], 10) || 0,
-      full: parseInt(parts[5], 10) || 1
+      full: parseInt(parts[5], 10) || 1,
+      territory: null
     };
   }
 
@@ -135,7 +140,8 @@
       turn: pos.turn,
       castling: { wK: pos.castling.wK, wQ: pos.castling.wQ, bK: pos.castling.bK, bQ: pos.castling.bQ },
       rooks: { wK: pos.rooks.wK, wQ: pos.rooks.wQ, bK: pos.rooks.bK, bQ: pos.rooks.bQ }, c960: pos.c960,
-      ep: pos.ep, half: pos.half, full: pos.full
+      ep: pos.ep, half: pos.half, full: pos.full,
+      territory: pos.territory ? pos.territory.slice() : null
     };
   }
 
@@ -262,8 +268,42 @@
     }
   }
 
-  function applyMove(pos, m) {
+  // Capture de territoire : les cases traversées prennent la couleur du camp qui joue (voir en tête).
+  // Les glissantes (tour, fou, dame) peignent tout le trajet, départ et arrivée inclus ; les autres
+  // (pion, cavalier, roi) peignent leur arrivée — et leur départ, déjà à leur couleur en principe.
+  // Le roque peint le trajet du roi et celui de la tour.
+  function paintTerritory(pos, m) {
+    var terr = pos.territory;
+    if (!terr) return;
+    var us = pos.turn;
+    function put(s) { terr[s] = us; }
+    put(m.from);
+    if (m.castle) {
+      var row = us === 'w' ? 56 : 0;
+      var kto = row + (m.castle === 'K' ? 6 : 2), rto = row + (m.castle === 'K' ? 5 : 3), s, q;
+      for (s = Math.min(m.from, kto); s <= Math.max(m.from, kto); s++) put(s);
+      for (q = Math.min(m.rook, rto); q <= Math.max(m.rook, rto); q++) put(q);
+      return;
+    }
+    var t = m.piece.charAt(1);
+    if (t === 'R' || t === 'B' || t === 'Q') {
+      var r = m.from >> 3, f = m.from & 7, tr = m.to >> 3, tf = m.to & 7;
+      var dr = tr > r ? 1 : (tr < r ? -1 : 0), df = tf > f ? 1 : (tf < f ? -1 : 0);
+      var cr = r, cf = f;
+      while (true) {
+        put(cr * 8 + cf);
+        if (cr === tr && cf === tf) break;
+        cr += dr; cf += df;
+      }
+    } else {
+      put(m.to);
+      if (m.dbl) put((m.from + m.to) >> 1);
+    }
+  }
+
+  function applyMove(pos, m, variant) {
     var b = pos.board, us = pos.turn, t = m.piece.charAt(1), c = pos.castling, i;
+    if (variant === 'territory') paintTerritory(pos, m);
     if (m.castle) {
       var row = us === 'w' ? 56 : 0;
       b[m.from] = null; b[m.rook] = null;
@@ -290,7 +330,7 @@
     for (i = 0; i < list.length; i++) {
       if (list[i].cap && list[i].cap.charAt(1) === 'K') continue;   // un roi ne se prend jamais
       var np = clonePos(pos);
-      applyMove(np, list[i]);
+      applyMove(np, list[i], variant);
       if (variant === 'racing') {
         // Sprint des rois : les coups qui mettent le roi adverse en échec sont interdits (y compris
         // arriver à côté de lui) ; son propre roi peut rester attaqué, il n’y a pas d’échec à parer.
@@ -352,8 +392,11 @@
   /* ---------- Partie ---------- */
 
   function Game(fen, variant) {
-    this.variant = (variant === 'horde' || variant === 'racing' || variant === 'koth') ? variant : null;
+    this.variant = (variant === 'horde' || variant === 'racing' || variant === 'koth' || variant === 'territory') ? variant : null;
     this.pos = parseFen(fen || (this.variant === 'horde' ? HORDE_START : this.variant === 'racing' ? RACING_START : START), this.variant);
+    if (this.variant === 'territory') {
+      this.pos.territory = this.pos.board.map(function (p) { return p ? p.charAt(0) : null; });   // les cases occupées au départ appartiennent à leur camp
+    }
     if (this.variant === 'racing') this.pos.castling = { wK: false, wQ: false, bK: false, bQ: false };   // pas de roque en Sprint des rois
     this.chess960 = this.pos.c960;
     this.startFen = fenOf(this.pos);
@@ -460,8 +503,25 @@
       if (n >= 3) { st.over = true; st.reason = 'repetition'; st.result = '1/2-1/2'; }
       else if (pos.half >= 100) { st.over = true; st.reason = 'fifty'; st.result = '1/2-1/2'; }
     }
+    if (this.variant === 'territory' && st.over) {
+      var tc = this.territoryCounts();
+      st.reason = 'territory';
+      if (tc.w > tc.b) { st.winner = 'w'; st.result = '1-0'; }
+      else if (tc.b > tc.w) { st.winner = 'b'; st.result = '0-1'; }
+      else { st.winner = null; st.result = '1/2-1/2'; }
+    }
     this._status = st;
     return st;
+  };
+
+  // Capture de territoire : cases possédées par chaque camp (null = jamais visitées par une pièce).
+  Game.prototype.territory = function () { return this.pos.territory ? this.pos.territory.slice() : null; };
+  Game.prototype.territoryCounts = function () {
+    var c = { w: 0, b: 0, none: 64 }, terr = this.pos.territory, i;
+    if (!terr) return c;
+    c = { w: 0, b: 0, none: 0 };
+    for (i = 0; i < 64; i++) { if (terr[i] === 'w') c.w++; else if (terr[i] === 'b') c.b++; else c.none++; }
+    return c;
   };
 
   // from/to : nom ('e2') ou index ; promo : 'q','r','b','n' (dame par défaut)
@@ -483,7 +543,7 @@
     if (!m) return null;
     var san = sanOf(this.pos, m, list);
     this._snaps.push(clonePos(this.pos));
-    applyMove(this.pos, m);
+    applyMove(this.pos, m, this.variant);
     this._legal = null; this._status = null;
     var check = this.inCheck();
     if (check) san += this.legalMoves().length ? '+' : '#';
@@ -561,7 +621,7 @@
       var n = 0, i;
       for (i = 0; i < list.length; i++) {
         var np = clonePos(pos);
-        applyMove(np, list[i]);
+        applyMove(np, list[i], variant);
         n += go(np, d - 1);
       }
       return n;
@@ -676,6 +736,7 @@
     LABEL_HORDE: 'Horde : 36 pions blancs sans roi contre l’armée noire complète — les Noirs gagnent en capturant tous les pions, les Blancs par mat',
     LABEL_RACING: 'Sprint des rois : le premier roi à atteindre la 8e rangée gagne, coups donnant échec interdits, pas de mat',
     LABEL_KOTH: 'Roi au centre : le premier roi à atteindre le centre (d4, d5, e4, e5) gagne, le mat gagne aussi',
+    LABEL_TERRITORY: 'Capture de territoire : les cases traversées deviennent les tiennes ; à la fin (mat, pat…), le plus de cases gagne',
     sqName: sqName, sqIndex: sqIndex, other: other, parseFen: parseFen, material: material,
     boardToFen: boardToFen, setupError: setupError
   };

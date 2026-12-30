@@ -193,6 +193,33 @@ assert(gs.move('e1', 'h1').san === 'O-O' && gs.board()[Chess.sqIndex('g1')] === 
   assert(/\[Variant "Horde"\]/.test(new Chess.Game(null, 'horde').pgn()));
   assert(/\[Variant "Racing Kings"\]/.test(new Chess.Game(null, 'racing').pgn()));
   assert(/\[Variant "King of the Hill"\]/.test(new Chess.Game(null, 'koth').pgn()));
+
+  // Capture de territoire : cases occupées au départ aux deux camps, parcours complet peint aux couleurs du camp qui joue.
+  var tg = new Chess.Game(null, 'territory');
+  assert.deepStrictEqual([tg.territoryCounts().w, tg.territoryCounts().b, tg.territoryCounts().none], [16, 16, 32]);
+  // Tour de a1 en a8 : toute la colonne a passe blanche, tour noire en a8 capturée au bout du parcours.
+  var tr = new Chess.Game('r3k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'territory');
+  assert.deepStrictEqual([tr.territoryCounts().w, tr.territoryCounts().b], [2, 2]);
+  assert(tr.move('a1', 'a8'));
+  assert.strictEqual(tr.territory()[Chess.sqIndex('a4')], 'w');
+  assert.strictEqual(tr.territory()[Chess.sqIndex('a8')], 'w');
+  assert.deepStrictEqual([tr.territoryCounts().w, tr.territoryCounts().b], [9, 1]);   // colonne a (8) + roi e1 ; seul le roi noir e8 reste noir
+  // Cavalier : seule l’arrivée est peinte, pas la case sautée.
+  var tn = new Chess.Game('4k3/8/8/8/8/8/8/1N2K3 w - - 0 1', 'territory');
+  assert(tn.move('b1', 'c3'));
+  assert.strictEqual(tn.territory()[Chess.sqIndex('c3')], 'w');
+  assert.strictEqual(tn.territory()[Chess.sqIndex('b2')], null);
+  // Pat : le territoire départage (les Blancs ont plus de cases).
+  var ts = new Chess.Game('k7/8/1Q6/8/8/8/8/K7 b - - 0 1', 'territory');
+  assert.deepStrictEqual([ts.status().over, ts.status().winner, ts.status().reason], [true, 'w', 'territory']);
+  // Mat : même le roi maté peut gagner au territoire s’il a plus de cases.
+  var tm = new Chess.Game('k7/1Qpppppp/8/8/8/8/8/KR6 b - - 0 1', 'territory');
+  assert.deepStrictEqual([tm.status().over, tm.status().winner, tm.status().reason, tm.status().result], [true, 'b', 'territory', '0-1']);
+  // Égalité de territoire au mat (7 cases chacun) : nulle.
+  var te = new Chess.Game('k7/1Qpppppp/8/8/8/7P/P5PP/KR6 b - - 0 1', 'territory');
+  assert.deepStrictEqual([te.territoryCounts().w, te.territoryCounts().b], [7, 7]);
+  assert.deepStrictEqual([te.status().over, te.status().winner, te.status().reason, te.status().result], [true, null, 'territory', '1/2-1/2']);
+  assert(/\[Variant "Capture de territoire"\]/.test(new Chess.Game(null, 'territory').pgn()));
 })();
 
 console.log('OK');
