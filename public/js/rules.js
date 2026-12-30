@@ -86,6 +86,14 @@
         'Cette variante ne compte pas pour le classement Elo.'
       ]]
     ] },
+    { id: 'territory', title: 'Capture de territoire', blocks: [
+      ['ul', [
+        'Les déplacements sont ceux des échecs classiques (roque, prise en passant et promotion inclus), mais chaque case traversée par une pièce prend la couleur de son camp : une tour qui va de a1 à a8 peint toute la colonne a, y compris la case d’arrivée. Le cavalier, qui saute, ne peint que sa case d’arrivée. Au départ, les cases occupées appartiennent à leur camp ; les cases jamais visitées ne comptent pour personne.',
+        'La partie s’arrête comme aux échecs classiques (échec et mat, pat, triple répétition, 50 coups), mais le vainqueur est alors celui qui possède le plus de cases à ce moment-là — même si c’est le roi qui vient d’être maté qui en a le plus. Égalité de cases : partie nulle.',
+        'L’abandon et le temps écoulé donnent la victoire à l’adversaire, comme aux échecs classiques, sans compter les cases.',
+        'Cette variante ne compte pas pour le classement Elo.'
+      ]]
+    ] },
     { id: 'yalta', title: 'Échecs à 3 (Yalta)', blocks: [
       ['ul', [
         'Trois joueurs, Blancs, Noirs et Rouges, sur un échiquier hexagonal de 96 cases ; chacun a 4 rangées de 8 colonnes et les pièces habituelles. On joue à tour de rôle dans l’ordre des couleurs.',
@@ -171,7 +179,7 @@
     { id: 'elo', title: 'Classement Elo', blocks: [
       ['ul', [
         'Calculé sur chaque appareil, pour les noms de joueurs suivis. Note de départ 1200 (une autre note peut être déclarée à la première partie).',
-        'Comptent : les parties locales et en ligne terminées entre deux noms différents (classiques et Fischer 960), et les parties classiques contre Hulotte (pour le joueur, contre la note du niveau choisi, sauf en mode imitation). Les échecs à plusieurs, le 960 et les nouvelles variantes contre l’IA, la Horde, le Sprint des rois et le Roi au centre ne comptent jamais.',
+        'Comptent : les parties locales et en ligne terminées entre deux noms différents (classiques et Fischer 960), et les parties classiques contre Hulotte (pour le joueur, contre la note du niveau choisi, sauf en mode imitation). Les échecs à plusieurs, le 960 et les nouvelles variantes contre l’IA, la Horde, le Sprint des rois, le Roi au centre et la Capture de territoire ne comptent jamais.',
         'Facteur K : 40 pour moins de 20 parties, 30 de 20 à 39, 20 ensuite. Battre un joueur mieux classé rapporte plus de points.'
       ]]
     ] },

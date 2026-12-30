@@ -53,6 +53,7 @@
       e.style.left = (dc * 12.5) + '%';
       e.style.top = (dr * 12.5) + '%';
       var cls = 'sq ' + (((r + f) & 1) ? 'dark' : 'light');
+      if (st.territory) cls += st.territory[s] === 'w' ? ' tw' : (st.territory[s] === 'b' ? ' tb' : '');
       if (st.last && (st.last.from === s || st.last.to === s)) cls += ' last';
       if (st.sel === s) cls += ' sel';
       if (tgt[s]) cls += tgt[s] === 2 ? ' cap' : ' tgt';

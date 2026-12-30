@@ -28,7 +28,7 @@
 
   function recVariant(rec) {
     var v = rec && rec.variant;
-    return (v === 'horde' || v === 'racing' || v === 'koth') ? v : null;
+    return (v === 'horde' || v === 'racing' || v === 'koth' || v === 'territory') ? v : null;
   }
 
   function positions(rec) {

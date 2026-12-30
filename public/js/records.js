@@ -20,7 +20,7 @@
   // le 960 se rejoue alors depuis sa FEN de départ, sans paramètre).
   function recVariant(rec) {
     var v = rec && rec.variant;
-    return (v === 'horde' || v === 'racing' || v === 'koth') ? v : null;
+    return (v === 'horde' || v === 'racing' || v === 'koth' || v === 'territory') ? v : null;
   }
 
   function build(ctrl, fromPly, res) {

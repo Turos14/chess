@@ -22,11 +22,11 @@
   // Code de variante d’un enregistrement (même déduction que records.js / statsdata.js).
   function variantOfRecord(rec) {
     var v = rec && rec.variant;
-    if (v === 'horde' || v === 'racing' || v === 'koth' || v === '960o' || v === '960') return v;
+    if (v === 'horde' || v === 'racing' || v === 'koth' || v === 'territory' || v === '960o' || v === '960') return v;
     if (rec && !rec.partial && rec.startFen && String(rec.startFen).split(' ')[0] !== START_PLACEMENT) return '960';
     return 'classic';
   }
-  function engineVariant(v) { return (v === 'horde' || v === 'racing' || v === 'koth') ? v : null; }
+  function engineVariant(v) { return (v === 'horde' || v === 'racing' || v === 'koth' || v === 'territory') ? v : null; }
 
   function build(records) {
     var byVariant = {}, games = 0, positions = 0;

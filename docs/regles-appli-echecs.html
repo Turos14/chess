@@ -35,7 +35,7 @@ orange signalent les écarts avec les règles officielles (FIDE), à expliquer a
 
 <div class="toc">
   <div>1. Échecs classiques</div><div>2. Fins de partie et nulles</div><div>3. Pendule</div>
-  <div>4. Fischer 960 (version de l'appli)</div><div>4 bis. Horde</div><div>4 ter. Sprint des rois</div><div>4 quater. Roi au centre</div><div>5. Échecs à 3 (Yalta)</div><div>6. Échecs à 4</div>
+  <div>4. Fischer 960 (version de l'appli)</div><div>4 bis. Horde</div><div>4 ter. Sprint des rois</div><div>4 quater. Roi au centre</div><div>4 quinquies. Capture de territoire</div><div>5. Échecs à 3 (Yalta)</div><div>6. Échecs à 4</div>
   <div>7. Parties en ligne</div><div>8. Règles du chat</div><div>9. Classement Elo</div>
   <div>10. Parties contre Hulotte (IA)</div><div>11. Problèmes</div><div>11 bis. Course de problèmes</div><div>12. Mise en place</div>
 </div>
@@ -165,6 +165,20 @@ en renommant l'option « 960 libre, sans roque ».</div>
 </div>
 
 <div class="sec">
+<h2>4 quinquies. Capture de territoire</h2>
+<ul>
+  <li>Déplacements des échecs classiques (roque, prise en passant et promotion inclus), mais chaque case
+    <b>traversée</b> par une pièce prend la couleur de son camp : une tour qui va de a1 à a8 peint toute la
+    colonne a, y compris la case d'arrivée. Le cavalier, qui saute, ne peint que sa case d'arrivée.
+    Au départ, les cases occupées appartiennent à leur camp ; les cases jamais visitées ne comptent pour personne.</li>
+  <li>La partie s'arrête comme aux échecs classiques (échec et mat, pat, triple répétition, 50 coups), mais le
+    vainqueur est alors celui qui possède <b>le plus de cases</b> — même si c'est le roi maté qui en a le plus.
+    Égalité : nulle. L'abandon et le temps écoulé donnent la victoire à l'adversaire, sans compter.</li>
+  <li>Ne compte pas pour le classement Elo.</li>
+</ul>
+</div>
+
+<div class="sec">
 <h2>5. Échecs à 3 (Yalta)</h2>
 <ul>
   <li>Trois joueurs : Blancs, Noirs, Rouges, sur un échiquier hexagonal de 96 cases ; chacun a 4 rangées de 8 colonnes
@@ -250,7 +264,7 @@ participant » (filtrage sur l'appareil qui reçoit). Afficher les règles de co
   <li>Comptent : les parties locales et en ligne entre deux <b>noms différents</b>, terminées (résultat connu),
     classiques et Fischer 960, et les parties <b>classiques contre Hulotte</b> (pour le joueur, contre la note
     du niveau choisi). Les échecs à plusieurs, le 960 et les nouvelles variantes contre l'IA, la Horde,
-    le Sprint des rois et le Roi au centre ne comptent jamais.</li>
+    le Sprint des rois, le Roi au centre et la Capture de territoire ne comptent jamais.</li>
   <li>Variation selon l'expérience du joueur : facteur K = <b>40</b> pour moins de 20 parties, <b>30</b> de 20 à 39,
     <b>20</b> ensuite. Battre un joueur mieux classé rapporte plus de points.</li>
 </ul>

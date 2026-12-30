@@ -30,7 +30,7 @@
     this.seats = { w: null, b: null };      // {name, cid|null}
     this.spectators = {};                   // cid -> {name}
     this.conns = {};                        // cid -> true (connecté)
-    this.variant = (opts.variant === 'horde' || opts.variant === 'racing' || opts.variant === 'koth') ? opts.variant : null;
+    this.variant = (opts.variant === 'horde' || opts.variant === 'racing' || opts.variant === 'koth' || opts.variant === 'territory') ? opts.variant : null;
     this.game = new Chess.Game(opts.startFen || null, this.variant);
     this.clock = { w: this.tc ? this.tc.base : 0, b: this.tc ? this.tc.base : 0, turn: 'w', since: 0, running: false };
     this.result = null;
@@ -48,7 +48,7 @@
 
   // Reprise après changement d'hôte : on repart du dernier état reçu par ce client.
   Room.prototype._restore = function (s, frozen) {
-    if (s.variant === 'horde' || s.variant === 'racing' || s.variant === 'koth') this.variant = s.variant;
+    if (s.variant === 'horde' || s.variant === 'racing' || s.variant === 'koth' || s.variant === 'territory') this.variant = s.variant;
     var g = Chess.replay(s.startFen || Chess.START, s.moves || [], s.variant || this.variant);
     if (g) this.game = g;
     this.tc = normalizeTc(s.tc);

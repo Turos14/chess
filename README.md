@@ -75,6 +75,9 @@ Application web en JS / CSS / HTML (sans framework, code ES5 pour les anciens iO
   sur les rangs 1-2 côte à côte, premier roi en 8e rangée gagne, coups donnant échec interdits. *Roi au centre (King of the
   Hill)* : premier roi en d4/d5/e4/e5 gagne, le mat aussi. Ces trois variantes ne comptent pas pour l'Elo
   (en classique contre l'IA, en revanche, la partie compte — voir ci-dessus).
+- **Capture de territoire** : les cases traversées par une pièce prennent la couleur de son camp (une tour de a1
+  à a8 peint toute la colonne) ; au mat, au pat, à la répétition ou aux 50 coups, le joueur avec le plus de cases
+  gagne. Même disponibilité que les autres variantes, hors Elo.
 - **Problème du jour, série quotidienne et Puzzle Rush** (onglet Problèmes) : un problème fixe par jour (le même
   pour tous les appareils), série de jours consécutifs résolus stockée sur l'appareil ; Puzzle Rush solo :
   3 minutes, 3 erreurs, record personnel local.

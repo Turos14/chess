@@ -5,11 +5,11 @@
 'use strict';
 
 var MODES = ['local', 'ai', 'online', 'multi_local', 'multi_online', 'race'];
-var VARS = ['classic', '960', 'yalta', 'cross4', 'horde', 'racing', 'koth', 'race'];
-var TWO_MODES = ['local', 'ai', 'online'];            // parties à deux (chess.js) : classic / 960 / horde / racing / koth
-var TWO_VARS = ['classic', '960', 'horde', 'racing', 'koth'];
+var VARS = ['classic', '960', 'yalta', 'cross4', 'horde', 'racing', 'koth', 'territory', 'race'];
+var TWO_MODES = ['local', 'ai', 'online'];            // parties à deux (chess.js) : classic / 960 / horde / racing / koth / territory
+var TWO_VARS = ['classic', '960', 'horde', 'racing', 'koth', 'territory'];
 var MULTI_MODES = ['multi_local', 'multi_online'];    // parties à plusieurs : variantes yalta / cross4
-var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'quit', 'horde', 'racing', 'hill'];
+var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'quit', 'horde', 'racing', 'hill', 'territory'];
 // Course de problèmes : aucun coup, seulement la phase, les réglages et des scores anonymes (voir parseRace)
 var RACE_PHASES = ['lobby', 'countdown', 'run', 'over'];
 var RACE_DURATIONS = [60, 120, 180, 300];

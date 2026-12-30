@@ -10,8 +10,8 @@
   'use strict';
 
   var MODES = ['local', 'ai', 'online', 'multi_local', 'multi_online', 'race'];
-  var VARIANTS = ['classic', '960', 'yalta', 'cross4', 'horde', 'racing', 'koth', 'race'];
-  var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'quit', 'horde', 'racing', 'hill'];
+  var VARIANTS = ['classic', '960', 'yalta', 'cross4', 'horde', 'racing', 'koth', 'territory', 'race'];
+  var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'quit', 'horde', 'racing', 'hill', 'territory'];
   // Course de problèmes (raceroom.js)
   var RACE_PHASES = ['lobby', 'countdown', 'run', 'over'];
   var RACE_DURATIONS = [60, 120, 180, 300];
@@ -64,11 +64,11 @@
     return { v: 1, gid: gid, m: m, 'var': vr };
   }
 
-  // Partie à deux (chess.js). opts : {gid, mode:'local'|'ai'|'online', variant:'classic'|'960'|'horde'|'racing'|'koth',
+  // Partie à deux (chess.js). opts : {gid, mode:'local'|'ai'|'online', variant:'classic'|'960'|'horde'|'racing'|'koth'|'territory',
   // startFen, history:[{from,to,promo}], tc:{base,inc}|null, result:{reason, winner}|null, quit:bool}.
   // null si le corps ne peut pas être valide (ex. trop de coups).
   function buildTwo(opts) {
-    var vr = (opts.variant === 'horde' || opts.variant === 'racing' || opts.variant === 'koth') ? opts.variant : (opts.variant === '960' ? '960' : 'classic');
+    var vr = (opts.variant === 'horde' || opts.variant === 'racing' || opts.variant === 'koth' || opts.variant === 'territory') ? opts.variant : (opts.variant === '960' ? '960' : 'classic');
     if (opts.mode !== 'local' && opts.mode !== 'ai' && opts.mode !== 'online') return null;
     var b = bodyBase(opts.gid, opts.mode, vr), mv = [], h = opts.history || [], i, s;
     if (!b || h.length > MAX_MOVES) return null;

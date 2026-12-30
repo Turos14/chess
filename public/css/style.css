@@ -98,6 +98,8 @@ textarea.pgn { width: 100%; height: 200px; background: #14161a; color: #eee; fon
 .sq.last.light { background-color: var(--sq-l-last); }
 .sq.last.dark { background-color: var(--sq-d-last); }
 .sq.sel.light, .sq.sel.dark { background-color: var(--sq-sel); }
+.sq.tw { background-image: -webkit-linear-gradient(rgba(61,126,255,.45), rgba(61,126,255,.45)); background-image: linear-gradient(rgba(61,126,255,.45), rgba(61,126,255,.45)); }
+.sq.tb { background-image: -webkit-linear-gradient(rgba(231,76,60,.45), rgba(231,76,60,.45)); background-image: linear-gradient(rgba(231,76,60,.45), rgba(231,76,60,.45)); }
 .sq.chk { background-image: -webkit-radial-gradient(circle, #ff3b3b 0%, #e74c3c 35%, rgba(231,76,60,0) 75%); background-image: radial-gradient(circle, #ff3b3b 0%, #e74c3c 35%, rgba(231,76,60,0) 75%); }
 .sq.tgt:after { content: ""; position: absolute; left: 34%; top: 34%; width: 32%; height: 32%; border-radius: 50%; background: rgba(20,60,20,.4); }
 .sq.cap:before { content: ""; position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(231,76,60,.55); }

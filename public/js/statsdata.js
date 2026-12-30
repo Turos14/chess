@@ -7,8 +7,8 @@
   'use strict';
 
   var MODES = ['local', 'ai', 'online', 'spectator', 'multi_local', 'multi_online'];
-  var VARIANTS = ['classic', '960', 'yalta', 'cross4', 'horde', 'racing', 'koth'];
-  var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'horde', 'racing', 'hill'];
+  var VARIANTS = ['classic', '960', 'yalta', 'cross4', 'horde', 'racing', 'koth', 'territory'];
+  var REASONS = ['checkmate', 'stalemate', 'insufficient', 'repetition', 'fifty', 'resign', 'timeout', 'agreement', 'multi', 'horde', 'racing', 'hill', 'territory'];
   var GROUPS = ['duo', 'multi', 'race'];
   var EVENTS = {
     app_open: {},
@@ -97,10 +97,10 @@
   // Résumé des parties enregistrées par variante : [{variant,label,total,white,draws,black,unfinished}].
   // Variante absente (anciens enregistrements) : déduite de la position de départ, comme ailleurs dans l’app.
   function variantStats(list) {
-    var order = ['classic', '960', '960o', 'horde', 'racing', 'koth'];
+    var order = ['classic', '960', '960o', 'horde', 'racing', 'koth', 'territory'];
     var by = {}, out = [];
     function label(v) {
-      return { classic: 'Classique', '960': 'Fischer 960', '960o': '960 officiel', horde: 'Horde', racing: 'Sprint des rois', koth: 'Roi au centre' }[v] || v;
+      return { classic: 'Classique', '960': 'Fischer 960', '960o': '960 officiel', horde: 'Horde', racing: 'Sprint des rois', koth: 'Roi au centre', territory: 'Capture de territoire' }[v] || v;
     }
     (list || []).forEach(function (r) {
       var v = r.variant || (r.startFen && String(r.startFen).split(' ')[0] !== START_PLACEMENT ? '960' : 'classic');

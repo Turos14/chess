@@ -12,7 +12,7 @@
     checkmate: 'Échec et mat', stalemate: 'Pat', insufficient: 'Matériel insuffisant',
     repetition: 'Triple répétition', fifty: 'Règle des 50 coups', resign: 'Abandon',
     timeout: 'Temps écoulé', agreement: 'Accord mutuel',
-    horde: 'Tous les pions capturés', racing: 'Roi arrivé en 8e rangée', hill: 'Roi au centre'
+    horde: 'Tous les pions capturés', racing: 'Roi arrivé en 8e rangée', hill: 'Roi au centre', territory: 'Plus de territoire'
   };
 
   var V = {};
@@ -282,21 +282,25 @@
     }
     var shown = g.board(), last = g.lastMove(), checkSq, n = g.history.length;
     if (reviewing()) {
-      var vg = new Chess.Game(g.fens[viewPly], g.variant);
+      // En Capture de territoire, la position seule ne suffit pas : on rejoue la partie jusqu’au coup regardé.
+      var vg = g.variant === 'territory'
+        ? (Chess.replay(g.startFen, g.history.slice(0, viewPly), 'territory') || new Chess.Game(g.fens[viewPly], g.variant))
+        : new Chess.Game(g.fens[viewPly], g.variant);
       shown = vg.board();
       last = viewPly > 0 ? g.history[viewPly - 1] : null;
       checkSq = vg.inCheck() ? vg.kingSquare(vg.turn()) : -1;
       sel = -1; targets = [];
     } else {
       viewPly = null;
-      checkSq = (!res || res.reason === 'checkmate') && g.inCheck() ? g.kingSquare(g.turn()) : -1;
+      checkSq = (!res || res.reason === 'checkmate' || res.reason === 'territory') && g.inCheck() ? g.kingSquare(g.turn()) : -1;
     }
     var faceTop = ctrl.view.faceToFace ? Chess.other(orient) : null;
     board.render({
       board: shown, orient: orient,
       last: last ? { from: Chess.sqIndex(last.from), to: Chess.sqIndex(last.to) } : null,
       sel: sel, targets: U.getSetting('hints') ? targets : [],
-      check: checkSq, coords: U.getSetting('coords'), faceTop: faceTop
+      check: checkSq, coords: U.getSetting('coords'), faceTop: faceTop,
+      territory: g.variant === 'territory' ? (reviewing() ? vg.territory() : g.territory()) : null
     });
     // Barres des joueurs : haut = adversaire de l'orientation
     paintBar(el.top, Chess.other(orient), !!ctrl.view.faceToFace, shown);
@@ -304,6 +308,10 @@
     el.info.textContent = reviewing()
       ? 'Revue : coup ' + viewPly + ' / ' + n + (viewPly > 0 ? ' (' + g.history[viewPly - 1].san + ')' : ' (départ)') + ' · touche l’échiquier pour revenir'
       : ctrl.head();
+    if (g.variant === 'territory') {
+      var tcNow = reviewing() ? vg.territoryCounts() : g.territoryCounts();
+      el.info.textContent += ' · Territoire ' + tcNow.w + '–' + tcNow.b;
+    }
     U.toggleClass(el.head, 'review', reviewing());
     if (el.prevBtn) { el.prevBtn.disabled = !n || viewPly === 0; el.nextBtn.disabled = !reviewing(); }
     el.rec.textContent = Rec.active() ? '● REC' : '';
