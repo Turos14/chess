@@ -28,8 +28,12 @@ Application web en JS / CSS / HTML (sans framework, code ES5 pour les anciens iO
 - **Partie contre Hulotte** (la chouette, jouée par Stockfish calibré approximativement sur l'Elo visé) : choisis ta couleur, le niveau
   de l'IA (pré-rempli avec ton Elo actuel si ton nom est suivi), avec ou sans pendule. En **classique**
   uniquement, la partie compte pour ton classement Elo (contre la note du niveau choisi, si tu as donné ton
-  nom) ; en 960 et dans les autres variantes, elle ne compte pas. Le niveau est modifiable **en cours de
-  partie** (menu « Niveau de l'IA », s'applique au coup suivant).
+    nom) ; en 960 et dans les autres variantes, elle ne compte pas. Le niveau est modifiable **en cours de
+  partie** (menu « Niveau de l'IA », s'applique au coup suivant). Case **« Imitation »** : à chaque coup,
+  Hulotte tire dans 90 % des cas un coup pondéré par sa fréquence dans les parties jouées sur cet appareil
+  (enregistrées ou simplement jouées — chaque partie alimente automatiquement la base, par position et par
+  variante ; repli moteur si la position est inconnue, et 10 % de coups moteur)
+  — ces parties ne comptent pas pour l'Elo.
 - **Classement Elo** (onglet dédié) : chaque partie locale ou en ligne terminée entre deux joueurs nommés
   différemment (pas juste « Blancs »/« Noirs ») met à jour leur note (1200 au départ, K décroissant avec
   l'expérience). Case à cocher pour désactiver au cas par cas. **Classement propre à l'appareil** (stocké dans le

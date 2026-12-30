@@ -122,7 +122,27 @@
     Stats.track('game_start', { m: ctrl.mode, 'var': variantOf() });
   };
 
+  // Journal automatique des parties jouées sur cet appareil pour l’IA « imitation » (gamebook.js) :
+  // pas besoin d’enregistrer la partie dans « Parties enregistrées » pour qu’elle nourrisse la base.
+  function bookAppend() {
+    try {
+      var g = ctrl.game;
+      if (!g || !g.history.length) return;
+      var entry = {
+        startFen: g.startFen,
+        variant: g.variant || (g.chess960 ? '960o' : (g.startFen !== Chess.START ? '960' : null)),
+        moves: g.history.map(function (m) { return { from: m.from, to: m.to, promo: m.promo || null }; }),
+        date: Date.now()
+      };
+      var list = U.store.get('gamebook', []);
+      list.unshift(entry);
+      if (list.length > 300) list.length = 300;   // plafond : les plus récentes d’abord
+      U.store.set('gamebook', list);
+    } catch (e) { /* ignore */ }
+  }
+
   V.close = function () {
+    if (ctrl && !ctrl.getResult()) bookAppend();   // partie abandonnée en cours : ses coups comptent aussi
     Live.closed(ctrl);
     hintGen++;
     if (hintHandle) { hintHandle.destroy(); hintHandle = null; }
@@ -330,14 +350,15 @@
 
   /* ---------- Fin de partie ---------- */
   V.gameOver = function (res) {
+    bookAppend();
     U.fx('end');
     Stats.track('game_end', { m: ctrl.mode, r: res.reason });
     var text = V.resultText(res, ctrl.names);
     U.closeDialog();
     var vCode = variantOf();
     if (ctrl.mode === 'ai' && typeof ctrl.eloAi === 'function' && vCode === 'classic' && !hintUsed) {
-      var ai = ctrl.eloAi();   // classique contre Hulotte : le joueur seul est classé, contre la note du niveau
-      EloView.recordVsAi(ai.name, ai.oppRating, !res.winner ? 0.5 : (res.winner === ai.color ? 1 : 0), null);
+      var ai = ctrl.eloAi();   // classique contre Hulotte : le joueur seul est classé, contre la note du niveau (null en imitation : hors Elo)
+      if (ai) EloView.recordVsAi(ai.name, ai.oppRating, !res.winner ? 0.5 : (res.winner === ai.color ? 1 : 0), null);
     } else if (!hintUsed && typeof ctrl.trackElo === 'function' && ctrl.trackElo() && (vCode === 'classic' || vCode === '960')) {   // Horde, Sprint et Roi au centre : hors Elo
       var st = typeof ctrl.eloStart === 'function' ? ctrl.eloStart() : null;
       EloView.record(ctrl.names.w, ctrl.names.b, res.result, ctrl.mode, st && st.w, st && st.b);

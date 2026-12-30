@@ -1,10 +1,14 @@
 /* Partie contre l'IA (Stockfish, calibré approximativement sur l'Elo visé — voir engineStrength.js).
  * Classement Elo : en classique uniquement, la partie compte pour le joueur humain, contre la note du
  * niveau choisi (Hulotte n’a pas de classement) — voir Elo.applyVsFixed. En 960, Horde, Sprint des rois
- * et Roi au centre, aucune partie contre l’IA ne compte. */
+ * et Roi au centre, aucune partie contre l’IA ne compte.
+ * Mode « Imitation » (case à cocher) : à chaque coup, Hulotte tire dans 90 % des cas un coup pondéré par
+ * sa fréquence dans les parties jouées sur cet appareil (journal automatique « gamebook » de gameview.js,
+ * plus les parties enregistrées — gamebook.js), sinon (10 %, ou position inconnue de la base) le coup du
+ * moteur. Ces parties ne comptent jamais pour l’Elo. */
 (function () {
   'use strict';
-  var form, colorSeg, eloInput, nameInput, variantCtl, cfgSaved;
+  var form, colorSeg, eloInput, nameInput, variantCtl, bookBox, cfgSaved;
 
   function init() {
     cfgSaved = U.store.get('ai-cfg', { name: '', color: 'w' });
@@ -24,6 +28,8 @@
       { v: 'w', label: 'Blancs' }, { v: 'b', label: 'Noirs' }, { v: 'r', label: 'Au hasard' }
     ], cfgSaved.color || 'w');
     variantCtl = U.variantControl(U.$('ai-960'), cfgSaved.variant || (cfgSaved.c960 ? '960' : 'classic'));
+    bookBox = U.checkbox('Imitation : 90 % des coups tirés des parties jouées sur cet appareil (enregistrées ou non), 10 % du moteur (et moteur si la position est inconnue)', !!cfgSaved.book);
+    U.$('ai-book').appendChild(bookBox);
     form = new TimeForm(U.$('ai-tf'), { key: 'tc-ai', allowNone: true, defaults: { on: false } });
     U.soundControl(U.$('ai-sound'));
 
@@ -34,8 +40,8 @@
       var elo = Math.round(Number(eloInput.value));
       if (!isFinite(elo)) elo = Elo.DEFAULT_RATING;
       elo = Math.min(Elo.MAX_RATING, Math.max(Elo.MIN_RATING, elo));
-      var cfg = { name: nameInput.value.replace(/^\s+|\s+$/g, '') || 'Vous', elo: elo, color: color, tc: form.get(), variant: variantCtl.get() };
-      U.store.set('ai-cfg', { name: cfg.name, color: colorSeg.get(), variant: cfg.variant });
+      var cfg = { name: nameInput.value.replace(/^\s+|\s+$/g, '') || 'Vous', elo: elo, color: color, tc: form.get(), variant: variantCtl.get(), book: bookBox.input.checked };
+      U.store.set('ai-cfg', { name: cfg.name, color: colorSeg.get(), variant: cfg.variant, book: cfg.book });
       start(cfg);
     });
   }
@@ -43,11 +49,25 @@
   function start(cfg) {
     var game = U.gameForVariant(cfg.variant);
     var clock = cfg.tc.enabled ? new ChessClock(cfg.tc) : null;
-    var over = null, paused = false, thinking = false, destroyed = false, engineHandle = null;
+    var over = null, paused = false, thinking = false, destroyed = false, engineHandle = null, bookTimer = null;
+    var book = null;
+    if (cfg.book && window.GameBook) {
+      // Base = parties jouées sur cet appareil (journal automatique « gamebook », voir gameview.js)
+      // + parties enregistrées, dédoublonnées par position de départ et suite de coups.
+      var seen = {}, merged = [];
+      [U.store.get('gamebook', []), U.store.get('records', [])].forEach(function (list) {
+        (list || []).forEach(function (r) {
+          if (!r || !r.startFen || !r.moves) return;
+          var k = r.startFen + '|' + r.moves.map(function (m) { return m.from + m.to + (m.promo || ''); }).join(' ');
+          if (!seen[k]) { seen[k] = 1; merged.push(r); }
+        });
+      });
+      book = window.GameBook.build(merged);
+    }
     var aiColor = Chess.other(cfg.color);
     var names = {};
     names[cfg.color] = cfg.name;
-    names[aiColor] = 'Hulotte (' + cfg.elo + ')';
+    names[aiColor] = cfg.book ? 'Hulotte (imitation)' : 'Hulotte (' + cfg.elo + ')';
 
     function finish(result, reason, winner) {
       if (over) return;
@@ -85,10 +105,10 @@
         if (clock && !over) { var f = clock.check(); if (f) flag(f); }
       },
       // Classique contre Hulotte : comptabilisée pour le joueur (s’il a donné son nom), contre la note du niveau.
-      trackElo: function () { return cfg.variant !== '960' && !U.variantNoElo(cfg.variant) && cfg.name !== 'Vous'; },
-      eloAi: function () { return { name: cfg.name, oppRating: cfg.elo, color: cfg.color }; },
+      trackElo: function () { return !cfg.book && cfg.variant !== '960' && !U.variantNoElo(cfg.variant) && cfg.name !== 'Vous'; },
+      eloAi: function () { return cfg.book ? null : { name: cfg.name, oppRating: cfg.elo, color: cfg.color }; },
       head: function () {
-        var s = 'Contre Hulotte (' + cfg.elo + ')' + (U.variantLabel(cfg.variant) ? ' · ' + U.variantLabel(cfg.variant) : '') + ' · ' + TimeForm.describe(cfg.tc) + (paused ? ' · PAUSE' : '');
+        var s = 'Contre Hulotte (' + (cfg.book ? 'imitation' : cfg.elo) + ')' + (U.variantLabel(cfg.variant) ? ' · ' + U.variantLabel(cfg.variant) : '') + ' · ' + TimeForm.describe(cfg.tc) + (paused ? ' · PAUSE' : '');
         return thinking ? s + ' · Hulotte réfléchit…' : s;
       },
       status: function (color) {
@@ -146,7 +166,7 @@
             var v = Math.round(Number(input.value));
             if (!isFinite(v)) return;
             cfg.elo = Math.min(Elo.MAX_RATING, Math.max(Elo.MIN_RATING, v));
-            names[aiColor] = 'Hulotte (' + cfg.elo + ')';
+            names[aiColor] = cfg.book ? 'Hulotte (imitation)' : 'Hulotte (' + cfg.elo + ')';
             if (engineHandle) engineHandle.setStrength(cfg.elo);
             GameView.refresh();
             U.toast('Niveau de Hulotte : ' + cfg.elo);
@@ -157,6 +177,7 @@
 
     function destroyEngine() {
       destroyed = true;
+      if (bookTimer) { clearTimeout(bookTimer); bookTimer = null; }
       if (engineHandle) { engineHandle.destroy(); engineHandle = null; }
     }
 
@@ -181,7 +202,40 @@
       return best;
     }
 
+    function variantCode() {
+      if (game.variant) return game.variant;
+      if (game.chess960) return '960o';
+      return game.startFen && game.startFen !== Chess.START ? '960' : 'classic';
+    }
+
+    // Coup d’Hulotte : en mode imitation, tirage dans la base de tes parties (90 %) ou repli moteur ;
+    // sinon toujours le moteur (voir askEngineViaEngine).
     function askEngine() {
+      if (destroyed || over || game.turn() !== aiColor) return;
+      if (book) {
+        var legalUcis = game.legalMoves().map(function (m) { return Chess.sqName(m.from) + Chess.sqName(m.to) + (m.promo ? m.promo.toLowerCase() : ''); });
+        var choice = window.GameBook.pick(book, variantCode(), game.fen(), legalUcis, Math.random);
+        if (choice.source === 'book') {
+          thinking = true;
+          GameView.refresh();
+          bookTimer = setTimeout(function () {
+            bookTimer = null;
+            if (destroyed || over || !thinking || game.turn() !== aiColor) return;
+            thinking = false;
+            var mm = /^([a-h][1-8])([a-h][1-8])([qrbn])?$/.exec(choice.uci);
+            var recB = mm && game.move(mm[1], mm[2], mm[3] || null);
+            if (!recB) { askEngineViaEngine(); return; }
+            U.fx('move');
+            afterMove();
+            GameView.refresh();
+          }, 500 + Math.random() * 700);
+          return;
+        }
+      }
+      askEngineViaEngine();
+    }
+
+    function askEngineViaEngine() {
       if (destroyed || over || game.turn() !== aiColor) return;
       thinking = true;
       GameView.refresh();
@@ -227,6 +281,7 @@
     }
 
     GameView.open(ctrl);
+    if (cfg.book && book && !book.games) U.toast('Aucune partie jouée pour le moment : Hulotte jouera avec le moteur.');
     if (game.turn() === aiColor) askEngine();   // l'IA a les Blancs : premier coup automatique
   }
 

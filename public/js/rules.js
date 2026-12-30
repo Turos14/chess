@@ -171,7 +171,7 @@
     { id: 'elo', title: 'Classement Elo', blocks: [
       ['ul', [
         'Calculé sur chaque appareil, pour les noms de joueurs suivis. Note de départ 1200 (une autre note peut être déclarée à la première partie).',
-        'Comptent : les parties locales et en ligne terminées entre deux noms différents (classiques et Fischer 960), et les parties classiques contre Hulotte (pour le joueur, contre la note du niveau choisi). Les échecs à plusieurs, le 960 et les nouvelles variantes contre l’IA, la Horde, le Sprint des rois et le Roi au centre ne comptent jamais.',
+        'Comptent : les parties locales et en ligne terminées entre deux noms différents (classiques et Fischer 960), et les parties classiques contre Hulotte (pour le joueur, contre la note du niveau choisi, sauf en mode imitation). Les échecs à plusieurs, le 960 et les nouvelles variantes contre l’IA, la Horde, le Sprint des rois et le Roi au centre ne comptent jamais.',
         'Facteur K : 40 pour moins de 20 parties, 30 de 20 à 39, 20 ensuite. Battre un joueur mieux classé rapporte plus de points.'
       ]]
     ] },
@@ -180,6 +180,7 @@
         'Tu choisis ta couleur, le niveau visé (en Elo, approximatif) et une pendule éventuelle. Le niveau est modifiable en cours de partie.',
         'L’IA réfléchit 1 à 2 secondes par coup. Sous 1300 environ, elle joue volontairement des coups imparfaits pour rester battable.',
         'En classique, ces parties comptent pour ton classement Elo si tu as donné ton nom : tu joues contre la note du niveau choisi, Hulotte n’a pas de classement. En 960, Horde, Sprint des rois et Roi au centre, elles ne comptent pas.',
+        'Mode « Imitation » (case à cocher sur l’écran de réglage) : à chaque coup, Hulotte tire dans 90 % des cas un coup pondéré par sa fréquence dans les parties jouées sur cet appareil (enregistrées ou simplement jouées : chaque partie y entre automatiquement), sinon (10 %, ou position inconnue de cette base) le coup du moteur. Ces parties ne comptent jamais pour l’Elo.',
         'L’analyse des parties enregistrées (meilleur coup, imprécision, erreur, gaffe, précision) est une indication, pas une règle.'
       ]]
     ] },
