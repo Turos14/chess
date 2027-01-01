@@ -245,7 +245,7 @@
     var n = rv.lineMoves.length;
     p = Math.max(0, Math.min(n, p));
     rv.ply = p;
-    var pos = Chess.parseFen(rv.fens[p]);
+    var pos = Chess.parseFen(rv.fens[p], recVariant(rv.rec));   // variante indispensable en Horde (pas de roi blanc : un parseFen classique lèverait « FEN invalide » et l’échiquier resterait vide)
     var last = null;
     if (p > 0) last = { from: Chess.sqIndex(rv.lineMoves[p - 1].from), to: Chess.sqIndex(rv.lineMoves[p - 1].to) };
     var check = -1;
@@ -255,7 +255,12 @@
     var atTip = !!edit && p === n;
     var sel = atTip ? editSel : -1;
     var targets = (atTip && editSel >= 0) ? edit.game.targets(editSel) : [];
-    rv.board.render({ board: pos.board, orient: rv.orient, last: last, sel: sel, targets: U.getSetting('hints') ? targets : [], check: check, coords: U.getSetting('coords'), faceTop: null });
+    var terr = null;
+    if (recVariant(rv.rec) === 'territory') {
+      var tg = Chess.replay(rv.rec.startFen, rv.lineMoves.slice(0, p), 'territory');
+      terr = tg ? tg.territory() : null;
+    }
+    rv.board.render({ board: pos.board, orient: rv.orient, last: last, sel: sel, targets: U.getSetting('hints') ? targets : [], check: check, coords: U.getSetting('coords'), faceTop: null, territory: terr });
     U.$('rv-count').textContent = p + ' / ' + n;
     var br = currentBranch();
     Coach.show(p, !edit && (!br || p <= br.fromPly));

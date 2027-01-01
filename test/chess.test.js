@@ -147,6 +147,10 @@ assert(gs.move('e1', 'h1').san === 'O-O' && gs.board()[Chess.sqIndex('g1')] === 
   // Rejouer avec la variante explicite (records, en ligne).
   var hr = Chess.replay(Chess.HORDE_START, [{ from: 'b5', to: 'b6' }], 'horde');
   assert(hr && hr.history.length === 1);
+  // Une FEN de Horde se relit avec la variante (revue d’une partie enregistrée) — sans elle, « FEN invalide »
+  // et l’échiquier de revue reste vide.
+  assert.strictEqual(Chess.parseFen(Chess.HORDE_START, 'horde').board.filter(function (p) { return p === 'wP'; }).length, 36);
+  assert.throws(function () { Chess.parseFen(Chess.HORDE_START); });
 
   // Sprint des rois : rois en h2/a2 au départ, coups donnant échec interdits, roi incapturable.
   var r = new Chess.Game(null, 'racing');
